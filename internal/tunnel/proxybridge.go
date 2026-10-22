@@ -1,6 +1,7 @@
 package tunnel
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net"
@@ -73,7 +74,7 @@ func (b *ProxyBridge) bridgeSession(in gliderssh.Session) {
 		return
 	}
 
-	client, err := b.dialTarget()
+	client, err := b.dialTargetContext(in.Context())
 	if err != nil {
 		fmt.Fprintf(in, "[target ssh dial failed: %v]\n", err)
 		logf(slog.LevelError, "target ssh dial failed", "error", err)
@@ -167,6 +168,10 @@ func (b *ProxyBridge) bridgeSession(in gliderssh.Session) {
 }
 
 func (b *ProxyBridge) dialTarget() (*gossh.Client, error) {
+	return b.dialTargetContext(context.Background())
+}
+
+func (b *ProxyBridge) dialTargetContext(parent context.Context) (*gossh.Client, error) {
 	auths := make([]gossh.AuthMethod, 0, 2)
 	if b.cfg.TargetPrivateKey != "" {
 		signer, err := loadPrivateKey(b.cfg.TargetPrivateKey)
@@ -175,11 +180,9 @@ func (b *ProxyBridge) dialTarget() (*gossh.Client, error) {
 		}
 		auths = append(auths, gossh.PublicKeys(signer))
 	}
-	if b.cfg.TargetPassword != "" {
+	// 空密码也是板端 SSH 的有效认证配置；未提供密钥时仍尝试密码认证。
+	if b.cfg.TargetPassword != "" || len(auths) == 0 {
 		auths = append(auths, gossh.Password(b.cfg.TargetPassword))
-	}
-	if len(auths) == 0 {
-		return nil, fmt.Errorf("no target authentication method configured")
 	}
 	if b.cfg.TargetUser == "" {
 		return nil, fmt.Errorf("target_user is required in ssh_proxy mode")
@@ -191,5 +194,5 @@ func (b *ProxyBridge) dialTarget() (*gossh.Client, error) {
 		HostKeyCallback: gossh.InsecureIgnoreHostKey(),
 		Timeout:         10 * time.Second,
 	}
-	return gossh.Dial("tcp", net.JoinHostPort(b.cfg.TargetHost, strconv.Itoa(b.cfg.LocalPort)), clientCfg)
+	return dialSSH(parent, net.JoinHostPort(b.cfg.TargetHost, strconv.Itoa(b.cfg.LocalPort)), clientCfg)
 }

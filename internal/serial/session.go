@@ -2,6 +2,7 @@ package serial
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"log/slog"
 	"regexp"
@@ -15,6 +16,9 @@ import (
 )
 
 var ansiEscape = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]|\x1b[^[A-Za-z]?[A-Za-z]`)
+
+// ErrSessionClosed 表示已永久关闭的会话不能再次打开。
+var ErrSessionClosed = errors.New("serial session closed")
 
 type WriteRequest struct {
 	Data []byte
@@ -30,6 +34,8 @@ type SerialSession struct {
 	mu        sync.Mutex
 	port      serial.Port
 	connected bool
+	closed    bool
+	openPort  func(string, *serial.Mode) (serial.Port, error)
 
 	writeCh     chan WriteRequest
 	subscribers map[chan string]struct{}
@@ -55,6 +61,7 @@ func NewSerialSession(device string, cfg *config.Config, logger *slog.Logger) *S
 		baudrate:    baudrate,
 		cfg:         cfg,
 		logger:      logger,
+		openPort:    serial.Open,
 		writeCh:     make(chan WriteRequest, 64),
 		subscribers: make(map[chan string]struct{}),
 		ringBuffer:  NewRingBuffer(cfg.RingBuffer.MaxLines, cfg.RingBuffer.MaxBytes),
@@ -62,7 +69,7 @@ func NewSerialSession(device string, cfg *config.Config, logger *slog.Logger) *S
 	}
 }
 
-func (s *SerialSession) Device() string                 { return s.device }
+func (s *SerialSession) Device() string                  { return s.device }
 func (s *SerialSession) WriteChannel() chan WriteRequest { return s.writeCh }
 func (s *SerialSession) RingBuffer() *RingBuffer         { return s.ringBuffer }
 func (s *SerialSession) Baudrate() int                   { return s.baudrate }
@@ -74,6 +81,10 @@ func (s *SerialSession) SetRecorder(r interface{ Write([]byte) }) {
 
 func (s *SerialSession) Open() error {
 	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return ErrSessionClosed
+	}
 	if s.connected {
 		s.mu.Unlock()
 		return nil
@@ -100,32 +111,33 @@ func (s *SerialSession) Open() error {
 	case 2:
 		mode.StopBits = serial.TwoStopBits
 	}
-	p, err := serial.Open(s.device, mode)
+	p, err := s.openPort(s.device, mode)
 	if err != nil {
 		s.mu.Unlock()
 		return fmt.Errorf("open %s: %w", s.device, err)
 	}
 	s.port = p
 	s.connected = true
+	stopCh := s.stopCh
 	s.mu.Unlock()
-	go s.readLoop()
-	go s.writeLoop()
+	go s.readLoop(p, stopCh)
+	go s.writeLoop(stopCh)
 	return nil
 }
 
 func (s *SerialSession) Close() {
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return
+	}
+	s.closed = true
+	close(s.stopCh)
 	if s.port != nil {
 		s.port.Close()
 		s.port = nil
 	}
 	s.connected = false
-	s.mu.Unlock()
-	select {
-	case <-s.stopCh:
-	default:
-		close(s.stopCh)
-	}
 }
 
 func (s *SerialSession) IsConnected() bool {
@@ -149,8 +161,7 @@ func (s *SerialSession) Unsubscribe(ch chan string) {
 	close(ch)
 }
 
-func (s *SerialSession) readLoop() {
-	stopCh := s.stopCh
+func (s *SerialSession) readLoop(p serial.Port, stopCh <-chan struct{}) {
 	buf := make([]byte, 1024)
 	lineBuf := []byte{}
 	for {
@@ -159,18 +170,16 @@ func (s *SerialSession) readLoop() {
 			return
 		default:
 		}
-		s.mu.Lock()
-		p := s.port
-		s.mu.Unlock()
-		if p == nil {
-			time.Sleep(100 * time.Millisecond)
-			continue
-		}
 		n, err := p.Read(buf)
+		select {
+		case <-stopCh:
+			return
+		default:
+		}
 		if err != nil {
 			s.logger.Error("serial read error", "error", err)
 			s.broadcast("[serial disconnected - waiting for reconnect...]\n")
-			s.handleDisconnect()
+			s.handleDisconnect(stopCh)
 			return
 		}
 		if n == 0 {
@@ -208,14 +217,17 @@ func (s *SerialSession) readLoop() {
 	}
 }
 
-func (s *SerialSession) writeLoop() {
-	stopCh := s.stopCh
+func (s *SerialSession) writeLoop(stopCh <-chan struct{}) {
 	for {
 		select {
 		case <-stopCh:
 			return
 		case req := <-s.writeCh:
 			s.mu.Lock()
+			if s.closed || s.stopCh != stopCh {
+				s.mu.Unlock()
+				return
+			}
 			p := s.port
 			s.mu.Unlock()
 			if p == nil {
@@ -241,36 +253,36 @@ func (s *SerialSession) broadcast(msg string) {
 	}
 }
 
-func (s *SerialSession) handleDisconnect() {
+func (s *SerialSession) handleDisconnect(stopCh <-chan struct{}) {
 	s.mu.Lock()
-	if s.port == nil {
+	if s.closed || s.port == nil || s.stopCh != stopCh {
 		s.mu.Unlock()
 		return
 	}
 	s.port.Close()
 	s.port = nil
 	s.connected = false
-	select {
-	case <-s.stopCh:
-	default:
-		close(s.stopCh)
-	}
+	close(s.stopCh)
 	s.stopCh = make(chan struct{})
+	stopCh = s.stopCh
 	s.mu.Unlock()
-	go s.reconnectLoop()
+	go s.reconnectLoop(stopCh)
 }
 
-func (s *SerialSession) reconnectLoop() {
-	stopCh := s.stopCh
+func (s *SerialSession) reconnectLoop(stopCh <-chan struct{}) {
 	interval := s.cfg.Reconnect.InitialInterval
 	for {
+		timer := time.NewTimer(interval)
 		select {
 		case <-stopCh:
+			timer.Stop()
 			return
-		default:
+		case <-timer.C:
 		}
-		time.Sleep(interval)
 		err := s.Open()
+		if errors.Is(err, ErrSessionClosed) {
+			return
+		}
 		if err == nil {
 			s.broadcast("[serial reconnected]\n")
 			return

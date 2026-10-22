@@ -1,0 +1,13 @@
+﻿{
+    "original_listeners_preserved":  true,
+    "directory":  "C:\\Users\\yicong.wu\\AppData\\Local\\Temp\\serialgateway-hotload-20261022-f76391e1\\run2",
+    "failure":  null,
+    "success":  true,
+    "test_processes_stopped":  true,
+    "results":  [
+                    "Windows 热加载及三个 SSH 转发 E2E 测试重复 3 次通过",
+                    "独立网关 JSON 新串口/SSH banner/幂等/不写 YAML 通过",
+                    "YAML 新增、旧波特率拒绝、已有资源保留、真实串口未打开通过"
+                ],
+    "original_processes_preserved":  true
+}

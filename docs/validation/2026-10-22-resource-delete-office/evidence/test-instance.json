@@ -1,0 +1,12 @@
+﻿{
+    "serial_device":  "COM10883",
+    "http_port":  13082,
+    "serial_ssh_port":  13083,
+    "yaml_device":  "COM10884",
+    "yaml_ssh_port":  13084,
+    "process":  {
+                    "executable_path":  "C:\\Users\\yicong.wu\\AppData\\Local\\Temp\\serialgateway-hotload.No5bU1UV\\serial-gateway-hotload-test.exe",
+                    "creation_time":  "2026-10-22T10:10:14.1466280Z",
+                    "process_id":  19600
+                }
+}

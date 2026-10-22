@@ -5,8 +5,10 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"strconv"
 	"sync"
@@ -30,20 +32,21 @@ func PortMapping(device string, cfg *config.Config) int {
 }
 
 type SSHServer struct {
-	device  string
-	sshPort int
-	cfg     *config.Config
-	logger  *slog.Logger
-	session *serial.SerialSession
-	server  *gliderssh.Server
-	mu      sync.Mutex
-	running bool
+	device   string
+	sshPort  int
+	cfg      *config.Config
+	logger   *slog.Logger
+	session  *serial.SerialSession
+	server   *gliderssh.Server
+	listener net.Listener
+	mu       sync.Mutex
+	running  bool
 }
 
 func NewSSHServer(device string, cfg *config.Config, logger *slog.Logger) (*SSHServer, error) {
 	sshPort := PortMapping(device, cfg)
-	if sshPort == 0 {
-		return nil, fmt.Errorf("cannot determine SSH port for device %s", device)
+	if sshPort < 1 || sshPort > 65535 {
+		return nil, fmt.Errorf("invalid SSH port %d for device %s: must be in 1..65535", sshPort, device)
 	}
 	sess := serial.NewSerialSession(device, cfg, logger.With("component", "serial"))
 	srv := &SSHServer{
@@ -106,18 +109,38 @@ func (s *SSHServer) Start() error {
 	sshServer := &gliderssh.Server{
 		Addr: fmt.Sprintf(":%d", s.sshPort),
 	}
-	sshServer.SetOption(gliderssh.HostKeyPEM(pemData))
+	if err := sshServer.SetOption(gliderssh.HostKeyPEM(pemData)); err != nil {
+		return fmt.Errorf("host key option: %w", err)
+	}
 	if s.cfg.SSH.Auth.Type == "password" {
 		sshServer.PasswordHandler = func(ctx gliderssh.Context, password string) bool {
 			return password == s.cfg.SSH.Auth.Password
 		}
 	}
 	sshServer.Handler = s.handleSession
+	// 同步占用监听端口，避免启动成功后才发现端口冲突。
+	rawListener, err := net.Listen("tcp", sshServer.Addr)
+	if err != nil {
+		return fmt.Errorf("listen on SSH port %d: %w", s.sshPort, err)
+	}
+	listener := newConnectionListener(rawListener)
 	s.server = sshServer
+	s.listener = listener
 	s.running = true
 	go func() {
 		s.logger.Info("SSH server listening", "port", s.sshPort)
-		if err := s.server.ListenAndServe(); err != nil {
+		err := sshServer.Serve(listener)
+		s.mu.Lock()
+		// 旧一轮 Serve 的退出不能覆盖重启后的状态。
+		if s.server == sshServer {
+			s.running = false
+			s.server = nil
+			s.listener = nil
+			_ = sshServer.Close()
+			s.session.Close()
+		}
+		s.mu.Unlock()
+		if err != nil && !errors.Is(err, gliderssh.ErrServerClosed) && !errors.Is(err, net.ErrClosed) {
 			s.logger.Warn("SSH server stopped", "error", err)
 		}
 	}()
@@ -127,13 +150,21 @@ func (s *SSHServer) Start() error {
 func (s *SSHServer) Stop() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.running {
-		return nil
-	}
 	s.running = false
+	var err error
+	// 先关闭入口及全部原始连接，覆盖尚未认证、SSH 库未登记的连接。
+	if s.listener != nil {
+		if closeErr := s.listener.Close(); !errors.Is(closeErr, net.ErrClosed) {
+			err = closeErr
+		}
+		s.listener = nil
+	}
 	if s.server != nil {
-		s.server.Close()
+		if closeErr := s.server.Close(); err == nil && !errors.Is(closeErr, net.ErrClosed) {
+			err = closeErr
+		}
+		s.server = nil
 	}
 	s.session.Close()
-	return nil
+	return err
 }

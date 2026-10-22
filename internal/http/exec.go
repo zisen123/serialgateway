@@ -13,6 +13,7 @@ import (
 )
 
 func (gw *Gateway) handleExec(w http.ResponseWriter, r *http.Request, srv *ssh.SSHServer) {
+	cfg := gw.runtime.Config()
 	if r.Method != "GET" {
 		writeJSON(w, 405, map[string]string{"error": "method not allowed, use GET"})
 		return
@@ -49,7 +50,7 @@ func (gw *Gateway) handleExec(w http.ResponseWriter, r *http.Request, srv *ssh.S
 			writeJSON(w, 500, map[string]string{"error": writeErr.Error()})
 			return
 		}
-	case <-time.After(gw.cfg.SerialDefaults.WriteTimeout):
+	case <-time.After(cfg.SerialDefaults.WriteTimeout):
 		writeJSON(w, 500, map[string]string{"error": "write timeout"})
 		return
 	}
@@ -66,13 +67,13 @@ func (gw *Gateway) handleExec(w http.ResponseWriter, r *http.Request, srv *ssh.S
 		log.Printf("WARN: ResponseWriter does not support Flusher; streaming may be buffered")
 	}
 
-	silenceTimeout := gw.cfg.SerialDefaults.ExecSilenceTimeout
+	silenceTimeout := cfg.SerialDefaults.ExecSilenceTimeout
 	if v := r.URL.Query().Get("silence_timeout"); v != "" {
 		if d, err := strconv.ParseFloat(v, 64); err == nil && d > 0 {
 			silenceTimeout = time.Duration(d * float64(time.Second))
 		}
 	}
-	maxDuration := gw.cfg.SerialDefaults.ExecMaxDuration
+	maxDuration := cfg.SerialDefaults.ExecMaxDuration
 	if v := r.URL.Query().Get("max_duration"); v != "" {
 		if d, err := strconv.ParseFloat(v, 64); err == nil && d > 0 {
 			maxDuration = time.Duration(d * float64(time.Second))

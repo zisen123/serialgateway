@@ -50,8 +50,8 @@ type PortConfig struct {
 }
 
 type ReverseTunnelConfig struct {
-	// Name is a human-readable label used only for logging (defaults to a
-	// positional name for reverse_tunnels[] entries when left empty).
+	// Name 是隧道的稳定标识；旧配置未命名时按列表位置生成。
+	// 通过热加载新增的列表条目需要显式设置唯一名称。
 	Name string `yaml:"name" json:"name"`
 	// Kind selects behavior: "" / "tcp" (default) is a single remote_port ->
 	// target_host:local_port reverse forward; "serial_ssh" auto-derives one
@@ -105,15 +105,16 @@ type Config struct {
 	// password/private_key_file/bind_address) are used; the per-port remote/target/
 	// local ports are auto-derived from Ports + SSH.BasePort at startup, so those
 	// fields on this struct are ignored.
-	SerialSSHTunnel  ReverseTunnelConfig `yaml:"serial_ssh_tunnel" json:"serial_ssh_tunnel"`
+	// Runtime 热加载新增串口时只为增量端口建立子连接，保留原转发。
+	SerialSSHTunnel ReverseTunnelConfig `yaml:"serial_ssh_tunnel" json:"serial_ssh_tunnel"`
 	// ReverseTunnels holds an arbitrary number of additional reverse tunnels,
 	// on top of the three named ones above. Each entry is a single-forward
 	// tunnel by default; set kind: "serial_ssh" to auto-derive per-COM-port
 	// forwards. Entries with an empty host are skipped.
 	ReverseTunnels []ReverseTunnelConfig `yaml:"reverse_tunnels" json:"reverse_tunnels"`
 	FileRecording  FileRecordingConfig   `yaml:"file_recording" json:"file_recording"`
-	Logging          LoggingConfig       `yaml:"logging" json:"logging"`
-	Ports            []PortConfig        `yaml:"ports" json:"ports"`
+	Logging        LoggingConfig         `yaml:"logging" json:"logging"`
+	Ports          []PortConfig          `yaml:"ports" json:"ports"`
 }
 
 func Load(path string) (*Config, error) {

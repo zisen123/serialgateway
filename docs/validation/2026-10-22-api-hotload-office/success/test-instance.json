@@ -1,0 +1,8 @@
+﻿{
+    "serial_device":  "COM6498",
+    "serial_ssh_port":  8698,
+    "test_pid":  36960,
+    "yaml_device":  "COM6499",
+    "yaml_ssh_port":  8699,
+    "http_port":  8697
+}

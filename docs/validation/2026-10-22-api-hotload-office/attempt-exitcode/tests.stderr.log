@@ -1,0 +1,66 @@
+2026/10/22 15:26:03 INFO generated new host key device=COM12195 path=host_key
+2026/10/22 15:26:03 INFO file recorder started device=COM12195 dir=C:\Users\yicong.wu\AppData\Local\Temp\TestReloadAddsPortWithBaudrateAndIsIdempotent596526607\002\logs
+2026/10/22 15:26:03 INFO started mapping device=COM12195 ssh_port=14395
+2026/10/22 15:26:03 INFO SSH server listening device=COM12195 port=14395
+2026/10/22 15:26:03 INFO generated new host key device=COM12198 path=host_key
+2026/10/22 15:26:03 INFO file recorder started device=COM12198 dir=C:\Users\yicong.wu\AppData\Local\Temp\TestReloadRollsBackPortsOnListenFailure4257858866\002\logs
+2026/10/22 15:26:03 INFO started mapping device=COM12198 ssh_port=14398
+2026/10/22 15:26:03 INFO SSH server listening device=COM12198 port=14398
+2026/10/22 15:26:03 INFO loaded host key device=COM12199 path=host_key
+2026/10/22 15:26:03 INFO generated new host key device=COM12201 path=host_key
+2026/10/22 15:26:03 INFO file recorder started device=COM12201 dir=C:\Users\yicong.wu\AppData\Local\Temp\TestReloadFileAndNoPersistence3526350807\002\logs
+2026/10/22 15:26:03 INFO started mapping device=COM12201 ssh_port=14401
+2026/10/22 15:26:03 INFO SSH server listening device=COM12201 port=14401
+2026/10/22 15:26:03 INFO loaded host key device=COM12202 path=host_key
+2026/10/22 15:26:03 INFO file recorder started device=COM12202 dir=C:\Users\yicong.wu\AppData\Local\Temp\TestReloadFileAndNoPersistence3526350807\002\logs
+2026/10/22 15:26:03 INFO started mapping device=COM12202 ssh_port=14402
+2026/10/22 15:26:03 INFO SSH server listening device=COM12202 port=14402
+2026/10/22 15:26:03 INFO generated new host key device=COM12203 path=host_key
+2026/10/22 15:26:03 INFO file recorder started device=COM12203 dir=C:\Users\yicong.wu\AppData\Local\Temp\TestPutConfigAppliesAdditionsAndRejectsGlobalChanges937173604\002\logs
+2026/10/22 15:26:03 INFO started mapping device=COM12203 ssh_port=14403
+2026/10/22 15:26:03 INFO SSH server listening device=COM12203 port=14403
+2026/10/22 15:26:03 INFO tunnel accepted name=reverse_tunnel kind=tcp forwards=1 delta_forwards=1 state=accepted
+2026/10/22 15:26:03 INFO generated new host key device=COM12248 path=host_key
+2026/10/22 15:26:03 INFO file recorder started device=COM12248 dir=C:\Users\yicong.wu\AppData\Local\Temp\TestReloadAddsPortWithBaudrateAndIsIdempotent1463513670\002\logs
+2026/10/22 15:26:03 INFO started mapping device=COM12248 ssh_port=14448
+2026/10/22 15:26:03 INFO SSH server listening device=COM12248 port=14448
+2026/10/22 15:26:03 INFO generated new host key device=COM12251 path=host_key
+2026/10/22 15:26:03 INFO file recorder started device=COM12251 dir=C:\Users\yicong.wu\AppData\Local\Temp\TestReloadRollsBackPortsOnListenFailure17788168\002\logs
+2026/10/22 15:26:03 INFO started mapping device=COM12251 ssh_port=14451
+2026/10/22 15:26:03 INFO SSH server listening device=COM12251 port=14451
+2026/10/22 15:26:03 INFO loaded host key device=COM12252 path=host_key
+2026/10/22 15:26:03 INFO generated new host key device=COM12253 path=host_key
+2026/10/22 15:26:03 INFO file recorder started device=COM12253 dir=C:\Users\yicong.wu\AppData\Local\Temp\TestReloadFileAndNoPersistence1267380255\002\logs
+2026/10/22 15:26:03 INFO started mapping device=COM12253 ssh_port=14453
+2026/10/22 15:26:03 INFO SSH server listening device=COM12253 port=14453
+2026/10/22 15:26:03 INFO loaded host key device=COM12254 path=host_key
+2026/10/22 15:26:03 INFO file recorder started device=COM12254 dir=C:\Users\yicong.wu\AppData\Local\Temp\TestReloadFileAndNoPersistence1267380255\002\logs
+2026/10/22 15:26:03 INFO started mapping device=COM12254 ssh_port=14454
+2026/10/22 15:26:03 INFO SSH server listening device=COM12254 port=14454
+2026/10/22 15:26:03 INFO generated new host key device=COM12255 path=host_key
+2026/10/22 15:26:03 INFO file recorder started device=COM12255 dir=C:\Users\yicong.wu\AppData\Local\Temp\TestPutConfigAppliesAdditionsAndRejectsGlobalChanges1925678657\002\logs
+2026/10/22 15:26:03 INFO started mapping device=COM12255 ssh_port=14455
+2026/10/22 15:26:03 INFO SSH server listening device=COM12255 port=14455
+2026/10/22 15:26:03 INFO tunnel accepted name=reverse_tunnel kind=tcp forwards=1 delta_forwards=1 state=accepted
+2026/10/22 15:26:03 INFO generated new host key device=COM12303 path=host_key
+2026/10/22 15:26:03 INFO file recorder started device=COM12303 dir=C:\Users\yicong.wu\AppData\Local\Temp\TestReloadAddsPortWithBaudrateAndIsIdempotent3062453547\002\logs
+2026/10/22 15:26:03 INFO SSH server listening device=COM12303 port=14503
+2026/10/22 15:26:03 INFO started mapping device=COM12303 ssh_port=14503
+2026/10/22 15:26:03 INFO generated new host key device=COM12306 path=host_key
+2026/10/22 15:26:03 INFO file recorder started device=COM12306 dir=C:\Users\yicong.wu\AppData\Local\Temp\TestReloadRollsBackPortsOnListenFailure2117850947\002\logs
+2026/10/22 15:26:03 INFO started mapping device=COM12306 ssh_port=14506
+2026/10/22 15:26:03 INFO SSH server listening device=COM12306 port=14506
+2026/10/22 15:26:03 INFO loaded host key device=COM12307 path=host_key
+2026/10/22 15:26:03 INFO generated new host key device=COM12308 path=host_key
+2026/10/22 15:26:03 INFO file recorder started device=COM12308 dir=C:\Users\yicong.wu\AppData\Local\Temp\TestReloadFileAndNoPersistence128770242\002\logs
+2026/10/22 15:26:03 INFO started mapping device=COM12308 ssh_port=14508
+2026/10/22 15:26:03 INFO SSH server listening device=COM12308 port=14508
+2026/10/22 15:26:03 INFO loaded host key device=COM12309 path=host_key
+2026/10/22 15:26:03 INFO file recorder started device=COM12309 dir=C:\Users\yicong.wu\AppData\Local\Temp\TestReloadFileAndNoPersistence128770242\002\logs
+2026/10/22 15:26:03 INFO started mapping device=COM12309 ssh_port=14509
+2026/10/22 15:26:03 INFO SSH server listening device=COM12309 port=14509
+2026/10/22 15:26:03 INFO generated new host key device=COM12310 path=host_key
+2026/10/22 15:26:03 INFO file recorder started device=COM12310 dir=C:\Users\yicong.wu\AppData\Local\Temp\TestPutConfigAppliesAdditionsAndRejectsGlobalChanges850785238\002\logs
+2026/10/22 15:26:03 INFO started mapping device=COM12310 ssh_port=14510
+2026/10/22 15:26:03 INFO SSH server listening device=COM12310 port=14510
+2026/10/22 15:26:03 INFO tunnel accepted name=reverse_tunnel kind=tcp forwards=1 delta_forwards=1 state=accepted

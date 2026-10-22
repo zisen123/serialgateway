@@ -1,0 +1,11 @@
+﻿{
+    "original_listeners_preserved":  true,
+    "directory":  "C:\\Users\\yicong.wu\\AppData\\Local\\Temp\\serialgateway-hotload-20261022-f76391e1",
+    "failure":  "Windows 热加载测试失败，exit=",
+    "success":  false,
+    "test_processes_stopped":  true,
+    "results":  [
+
+                ],
+    "original_processes_preserved":  true
+}

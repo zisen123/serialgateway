@@ -1,6 +1,7 @@
 package tunnel
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"log/slog"
@@ -19,10 +20,10 @@ import (
 
 // ForwardSpec describes one remote listener -> local target forwarding rule.
 type ForwardSpec struct {
-	Label      string // e.g. "COM3", for logging only
-	RemotePort int    // port to bind on the remote server (BindAddress:RemotePort)
-	TargetHost string // host to dial from the gateway side
-	TargetPort int    // port to dial from the gateway side
+	Label      string `json:"label,omitempty"` // 日志标签，例如 COM3
+	RemotePort int    `json:"remote_port"`     // 远端监听端口
+	TargetHost string `json:"target_host"`     // 目标主机
+	TargetPort int    `json:"target_port"`     // 目标端口
 }
 
 type ReverseTunnel struct {
@@ -30,9 +31,55 @@ type ReverseTunnel struct {
 	sshCfg   *config.SSHConfig
 	forwards []ForwardSpec
 	logger   *slog.Logger
-	stopCh   chan struct{}
-	once     sync.Once
-	wg       sync.WaitGroup
+	*tunnelLifecycle
+	disableRemoteCleanup bool
+	forwardMu            sync.Mutex // 保护重连集合和当前 attempt 的发布。
+	removeMu             sync.Mutex // 串行撤销，重复调用等待同一次清理完成。
+	attempt              *reverseAttempt
+	removing             map[int]bool // 撤销确认前保留持久规则，但重连暂不建立它。
+}
+
+const forwardRemoveTimeout = 2 * time.Second
+
+// 每轮 SSH 连接独立拥有监听集合；仅 connect 主协程修改该集合。
+type reverseAttempt struct {
+	ctx      context.Context
+	commands chan removeForwardCommand
+	done     chan struct{}
+}
+
+type removeForwardCommand struct {
+	port   int
+	result chan *forwardCloseResult
+}
+
+type activeForward struct {
+	ln        net.Listener
+	spec      ForwardSpec
+	ctx       context.Context
+	cancel    context.CancelFunc
+	wg        sync.WaitGroup // accept 和该监听的连接均计入，撤销后等待清理。
+	closeOnce sync.Once
+	result    *forwardCloseResult // 指针仅由 connect 主协程更新。
+}
+
+type forwardCloseResult struct {
+	done chan struct{}
+	err  error // done 关闭后可安全读取，重试使用新的结果对象。
+}
+
+// Close 会等待 cancel-tcpip-forward 回复，不能占用主循环或任何登记锁。
+func (f *activeForward) close() <-chan struct{} {
+	f.closeOnce.Do(func() {
+		f.cancel()
+		result := f.result
+		go func() {
+			result.err = f.ln.Close()
+			f.wg.Wait()
+			close(result.done)
+		}()
+	})
+	return f.result.done
 }
 
 // New builds a single-forward tunnel from cfg, preserving the legacy behavior of
@@ -46,8 +93,8 @@ func New(cfg *config.ReverseTunnelConfig, sshCfg *config.SSHConfig, logger *slog
 			TargetHost: cfg.TargetHost,
 			TargetPort: cfg.LocalPort,
 		}},
-		logger: logger.With("component", "tunnel"),
-		stopCh: make(chan struct{}),
+		logger:          logger.With("component", "tunnel"),
+		tunnelLifecycle: newTunnelLifecycle(),
 	}
 }
 
@@ -56,44 +103,152 @@ func New(cfg *config.ReverseTunnelConfig, sshCfg *config.SSHConfig, logger *slog
 // forwards supplies the per-port remote/target mapping.
 func NewMulti(cfg *config.ReverseTunnelConfig, sshCfg *config.SSHConfig, forwards []ForwardSpec, logger *slog.Logger) *ReverseTunnel {
 	return &ReverseTunnel{
-		cfg:      cfg,
-		sshCfg:   sshCfg,
-		forwards: forwards,
-		logger:   logger.With("component", "tunnel"),
-		stopCh:   make(chan struct{}),
+		cfg:             cfg,
+		sshCfg:          sshCfg,
+		forwards:        append([]ForwardSpec(nil), forwards...),
+		logger:          logger.With("component", "tunnel"),
+		tunnelLifecycle: newTunnelLifecycle(),
 	}
 }
 
-func (t *ReverseTunnel) Start() {
-	t.wg.Add(1)
-	go t.run()
+func (t *ReverseTunnel) Start() { t.start(t.run) }
+
+func (t *ReverseTunnel) Stop() { t.stop() }
+
+// RemoveForward 撤销持久转发集合和当前监听，其他转发继续使用原 SSH 连接。
+// 连接建立中同样可撤销；attempt 在处理完全部初始监听前不会结束命令确认。
+func (t *ReverseTunnel) RemoveForward(remotePort int) error {
+	t.removeMu.Lock()
+	defer t.removeMu.Unlock()
+	t.forwardMu.Lock()
+	retained := make([]ForwardSpec, 0, len(t.forwards))
+	for _, forward := range t.forwards {
+		if forward.RemotePort != remotePort {
+			retained = append(retained, forward)
+		}
+	}
+	if len(retained) == len(t.forwards) {
+		t.forwardMu.Unlock()
+		return nil
+	}
+	if t.removing == nil {
+		t.removing = make(map[int]bool)
+	}
+	t.removing[remotePort] = true
+	attempt := t.attempt
+	t.forwardMu.Unlock()
+	commit := func() {
+		t.forwardMu.Lock()
+		t.forwards = retained
+		delete(t.removing, remotePort)
+		t.forwardMu.Unlock()
+	}
+	if len(retained) == 0 {
+		// 最后一个监听无需单独 CancelForward；关闭 SSH 可打断正在建立的监听。
+		t.Stop()
+		commit()
+		return nil
+	}
+	if attempt == nil {
+		commit()
+		return nil
+	}
+	command := removeForwardCommand{port: remotePort, result: make(chan *forwardCloseResult, 1)}
+	timer := time.NewTimer(forwardRemoveTimeout)
+	defer timer.Stop()
+	select {
+	case attempt.commands <- command:
+	case <-attempt.done:
+		commit()
+		return nil
+	case <-timer.C:
+		return fmt.Errorf("remove forward %d: timed out waiting for SSH attempt", remotePort)
+	}
+	var result *forwardCloseResult
+	select {
+	case result = <-command.result:
+	case <-attempt.done:
+		commit()
+		return nil
+	case <-timer.C:
+		return fmt.Errorf("remove forward %d: waiting for cancellation result timed out", remotePort)
+	}
+	if result == nil {
+		commit()
+		return nil
+	}
+	select {
+	case <-result.done:
+		if result.err == nil {
+			commit()
+			return nil
+		}
+		if attempt.ctx.Err() != nil {
+			select {
+			case <-attempt.done:
+				commit()
+				return nil
+			case <-timer.C:
+				return fmt.Errorf("remove forward %d: waiting for SSH cleanup timed out", remotePort)
+			}
+		}
+		return result.err
+	case <-attempt.done:
+		commit()
+		return nil
+	case <-timer.C:
+		return fmt.Errorf("remove forward %d: cancel-tcpip-forward timed out", remotePort)
+	}
 }
 
-func (t *ReverseTunnel) Stop() {
-	t.once.Do(func() {
-		close(t.stopCh)
-	})
-	t.wg.Wait()
+func (t *ReverseTunnel) forwardSnapshot() []ForwardSpec {
+	t.forwardMu.Lock()
+	defer t.forwardMu.Unlock()
+	return append([]ForwardSpec(nil), t.forwards...)
+}
+
+func (t *ReverseTunnel) attemptForwardsLocked() []ForwardSpec {
+	forwards := make([]ForwardSpec, 0, len(t.forwards))
+	for _, forward := range t.forwards {
+		if !t.removing[forward.RemotePort] {
+			forwards = append(forwards, forward)
+		}
+	}
+	return forwards
+}
+
+func (t *ReverseTunnel) hasForward(port int) bool {
+	t.forwardMu.Lock()
+	defer t.forwardMu.Unlock()
+	for _, forward := range t.forwards {
+		if forward.RemotePort == port && !t.removing[port] {
+			return true
+		}
+	}
+	return false
 }
 
 func (t *ReverseTunnel) run() {
-	defer t.wg.Done()
-
 	interval := 1 * time.Second
 	const maxInterval = 30 * time.Second
 
 	for {
+		if t.ctx.Err() != nil {
+			return
+		}
 		err := t.connect()
 		if err == nil {
 			return
 		}
 
 		select {
-		case <-t.stopCh:
+		case <-t.ctx.Done():
 			return
 		default:
 			t.logger.Error("reconnect failed", "error", err, "retry_interval", interval)
-			time.Sleep(interval)
+			if !waitRetry(t.ctx, interval) {
+				return
+			}
 			interval *= 2
 			if interval > maxInterval {
 				interval = maxInterval
@@ -103,52 +258,61 @@ func (t *ReverseTunnel) run() {
 }
 
 func (t *ReverseTunnel) connect() error {
-	addr := net.JoinHostPort(t.cfg.Host, fmt.Sprintf("%d", t.cfg.Port))
-
-	auths := []gossh.AuthMethod{}
-	if t.cfg.PrivateKeyFile != "" {
-		signer, err := loadPrivateKey(t.cfg.PrivateKeyFile)
-		if err != nil {
-			return fmt.Errorf("load private key: %w", err)
+	ctx, cancel := context.WithCancel(t.ctx)
+	attempt := &reverseAttempt{ctx: ctx, commands: make(chan removeForwardCommand), done: make(chan struct{})}
+	// 发布 attempt 和取得初始集合必须原子完成，撤销不会漏过建立中的连接。
+	t.forwardMu.Lock()
+	forwards := t.attemptForwardsLocked()
+	t.attempt = attempt
+	t.forwardMu.Unlock()
+	listeners := make(map[int]*activeForward)
+	var allListeners []*activeForward
+	var client *gossh.Client
+	defer func() {
+		// 必须先关闭 SSH，再等待 listener.Close；反过来会卡在取消监听的回复上。
+		cancel()
+		if client != nil {
+			_ = client.Close()
 		}
-		auths = append(auths, gossh.PublicKeys(signer))
+		for _, listener := range allListeners {
+			listener.close()
+		}
+		for _, listener := range allListeners {
+			<-listener.result.done
+		}
+		t.forwardMu.Lock()
+		if t.attempt == attempt {
+			t.attempt = nil
+		}
+		close(attempt.done)
+		t.forwardMu.Unlock()
+	}()
+	if len(forwards) == 0 {
+		return nil
 	}
-	if t.cfg.Password != "" {
-		auths = append(auths, gossh.Password(t.cfg.Password))
+	addr := net.JoinHostPort(t.cfg.Host, strconv.Itoa(t.cfg.Port))
+	clientCfg, err := clientConfig(t.cfg.User, t.cfg.Password, t.cfg.PrivateKeyFile)
+	if err != nil {
+		return err
 	}
-	if len(auths) == 0 {
-		return fmt.Errorf("no authentication method configured (set password or private_key_file)")
-	}
-
-	clientCfg := &gossh.ClientConfig{
-		User:            t.cfg.User,
-		Auth:            auths,
-		HostKeyCallback: gossh.InsecureIgnoreHostKey(),
-		Timeout:         10 * time.Second,
-	}
-
-	client, err := gossh.Dial("tcp", addr, clientCfg)
+	client, err = dialSSH(ctx, addr, clientCfg)
 	if err != nil {
 		return fmt.Errorf("dial %s: %w", addr, err)
 	}
-	defer client.Close()
-
-	t.logger.Info("connected", "addr", addr, "forwards", len(t.forwards))
-
-	// Detect half-dead TCP connections: without keepalives a silently-dropped
-	// link leaves the tunnel "connected" forever while every forward is dead.
-	go keepAliveMonitor(client, t.stopCh, t.logger, func(err error) {
+	t.logger.Info("connected", "addr", addr, "forwards", len(forwards))
+	go keepAliveMonitor(client, ctx.Done(), t.logger, func(err error) {
 		t.logger.Warn("ssh keepalive failed, connection likely dead", "error", err)
+		cancel()
 	})
-
-	// Clear residual holders on all remote ports before opening any listener.
-	if err := t.killRemotePortHolders(client, t.remotePorts()); err != nil {
-		t.logger.Warn("failed to clear one or more remote ports", "error", err)
+	if !t.disableRemoteCleanup {
+		if err := t.killRemotePortHolders(client, t.remotePorts()); err != nil {
+			t.logger.Warn("failed to clear one or more remote ports", "error", err)
+		}
 	}
 
-	// ssh_proxy is only valid for the single-forward legacy path (reverse_tunnel).
+	// 普通 TCP / ssh_proxy 路径保留历史行为，Manager 仅撤销 serial_ssh。
 	var proxy *ProxyBridge
-	if len(t.forwards) == 1 && t.cfg.Mode == "ssh_proxy" {
+	if len(forwards) == 1 && t.cfg.Mode == "ssh_proxy" {
 		if t.sshCfg == nil || t.sshCfg.Auth.Type != "password" {
 			return fmt.Errorf("ssh_proxy mode currently requires gateway ssh.auth.type=password")
 		}
@@ -158,96 +322,133 @@ func (t *ReverseTunnel) connect() error {
 		}
 		proxy = NewProxyBridge(t.cfg, t.sshCfg, hostKeyPEM, t.logger)
 	}
-
-	// Open one remote listener per forward spec, all over the same client.
-	type listenerWithSpec struct {
-		ln   net.Listener
-		spec ForwardSpec
+	type listenerError struct {
+		port int
+		err  error
 	}
-	var listeners []listenerWithSpec
-	defer func() {
-		for _, l := range listeners {
-			_ = l.ln.Close()
+	errCh := make(chan listenerError, len(forwards))
+	for _, spec := range forwards {
+		if !t.hasForward(spec.RemotePort) {
+			continue
 		}
-	}()
-
-	for _, f := range t.forwards {
-		remoteAddr := fmt.Sprintf("%s:%d", t.cfg.BindAddress, f.RemotePort)
+		remoteAddr := net.JoinHostPort(t.cfg.BindAddress, strconv.Itoa(spec.RemotePort))
 		ln, lerr := client.Listen("tcp", remoteAddr)
-		if lerr != nil {
-			t.logger.Warn("listen failed, retrying after clearing port", "port", f.RemotePort, "label", f.Label, "error", lerr)
-			time.Sleep(500 * time.Millisecond)
-			_ = t.killRemotePortHolders(client, []int{f.RemotePort})
-			time.Sleep(500 * time.Millisecond)
-			ln, lerr = client.Listen("tcp", remoteAddr)
-			if lerr != nil {
-				return fmt.Errorf("remote listen on %s: %w", remoteAddr, lerr)
+		if lerr != nil && !t.disableRemoteCleanup {
+			t.logger.Warn("listen failed, retrying after clearing port", "port", spec.RemotePort, "label", spec.Label, "error", lerr)
+			if !waitRetry(ctx, 500*time.Millisecond) {
+				return nil
 			}
+			_ = t.killRemotePortHolders(client, []int{spec.RemotePort})
+			if !waitRetry(ctx, 500*time.Millisecond) {
+				return nil
+			}
+			ln, lerr = client.Listen("tcp", remoteAddr)
 		}
-		t.logger.Info("forwarding", "remote", remoteAddr, "mode", t.cfg.Mode, "target_host", f.TargetHost, "target_port", f.TargetPort, "label", f.Label)
-		listeners = append(listeners, listenerWithSpec{ln: ln, spec: f})
-	}
-
-	type acceptedConn struct {
-		conn net.Conn
-		spec ForwardSpec
-	}
-	acceptCh := make(chan acceptedConn, 8)
-	// errCh signals that a listener died so the whole tunnel reconnects.
-	errCh := make(chan error, len(listeners))
-
-	for _, l := range listeners {
-		l := l
-		t.wg.Add(1)
+		if lerr != nil {
+			// 建立中被撤销的规则不再影响其余转发的连接。
+			if !t.hasForward(spec.RemotePort) && ctx.Err() == nil {
+				continue
+			}
+			return fmt.Errorf("remote listen on %s: %w", remoteAddr, lerr)
+		}
+		forwardCtx, forwardCancel := context.WithCancel(ctx)
+		listener := &activeForward{ln: ln, spec: spec, ctx: forwardCtx, cancel: forwardCancel, result: &forwardCloseResult{done: make(chan struct{})}}
+		listeners[spec.RemotePort] = listener
+		allListeners = append(allListeners, listener)
+		t.logger.Info("forwarding", "remote", remoteAddr, "mode", t.cfg.Mode, "target_host", spec.TargetHost, "target_port", spec.TargetPort, "label", spec.Label)
+		listener.wg.Add(1)
 		go func() {
-			defer t.wg.Done()
+			defer listener.wg.Done()
 			for {
-				remote, aerr := l.ln.Accept()
+				remote, aerr := listener.ln.Accept()
 				if aerr != nil {
-					select {
-					case <-t.stopCh:
-					default:
-						t.logger.Error("accept error", "port", l.spec.RemotePort, "label", l.spec.Label, "error", aerr)
-						errCh <- fmt.Errorf("listener %s (:%d) closed: %w", l.spec.Label, l.spec.RemotePort, aerr)
+					if listener.ctx.Err() == nil {
+						errCh <- listenerError{port: listener.spec.RemotePort, err: aerr}
 					}
 					return
 				}
-				select {
-				case acceptCh <- acceptedConn{conn: remote, spec: l.spec}:
-				case <-t.stopCh:
-					remote.Close()
-					return
+				if listener.ctx.Err() != nil {
+					_ = remote.Close()
+					// 继续接收直到 Close 移除监听，避免 SSH 内部转发队列
+					// 持锁发送时无人接收，阻塞取消监听和整条连接的清理。
+					continue
 				}
+				// accept 自身一直计入 wg，取消与连接 Add/Wait 不会竞态。
+				listener.wg.Add(1)
+				go func() {
+					defer listener.wg.Done()
+					closeOnCancel := context.AfterFunc(listener.ctx, func() { _ = remote.Close() })
+					defer closeOnCancel()
+					if proxy != nil {
+						proxy.Serve(remote)
+					} else {
+						t.forward(listener.ctx, remote, listener.spec)
+					}
+				}()
 			}
 		}()
 	}
 
+	sshClosed := make(chan error, 1)
+	go func() { sshClosed <- client.Wait() }()
 	for {
 		select {
-		case <-t.stopCh:
-			t.logger.Info("stopping")
-			return nil
-		case err := <-errCh:
-			// Any listener failure tears down the whole tunnel and reconnects.
-			return fmt.Errorf("remote listener failed: %w", err)
-		case ac := <-acceptCh:
-			t.wg.Add(1)
-			go func(ac acceptedConn) {
-				defer t.wg.Done()
-				if proxy != nil {
-					proxy.Serve(ac.conn)
-					return
+		case <-ctx.Done():
+			if t.ctx.Err() != nil {
+				return nil
+			}
+			return fmt.Errorf("ssh connection cancelled")
+		case err := <-sshClosed:
+			return fmt.Errorf("ssh connection closed: %v", err)
+		case failure := <-errCh:
+			if _, active := listeners[failure.port]; active && t.hasForward(failure.port) {
+				return fmt.Errorf("remote listener %d failed: %w", failure.port, failure.err)
+			}
+		case command := <-attempt.commands:
+			listener := listeners[command.port]
+			if listener == nil {
+				command.result <- nil
+				continue
+			}
+			// 上一次取消被拒绝时，本地监听已关闭，但远端可能仍占用端口。
+			// 保留对象并显式重发请求；尚未回复的请求复用，不能叠加阻塞请求。
+			select {
+			case <-listener.result.done:
+				if listener.result.err != nil {
+					result := &forwardCloseResult{done: make(chan struct{})}
+					listener.result = result
+					go func() {
+						result.err = t.cancelRemoteForward(client, listener.spec.RemotePort)
+						close(result.done)
+					}()
 				}
-				t.forward(ac.conn, ac.spec)
-			}(ac)
+			default:
+			}
+			listener.close()
+			// 返回同一结果对象，不为超时重试创建额外等待协程或排队请求。
+			command.result <- listener.result
 		}
 	}
 }
 
+// tcpListener.Close 已移除本地队列，因此失败重试必须显式发送取消请求。
+func (t *ReverseTunnel) cancelRemoteForward(client *gossh.Client, port int) error {
+	payload := struct {
+		Host string
+		Port uint32
+	}{t.cfg.BindAddress, uint32(port)}
+	ok, _, err := client.SendRequest("cancel-tcpip-forward", true, gossh.Marshal(&payload))
+	if err == nil && !ok {
+		return fmt.Errorf("ssh: cancel-tcpip-forward failed")
+	}
+	return err
+}
+
 // remotePorts returns the remote listen ports across all forwards.
 func (t *ReverseTunnel) remotePorts() []int {
-	out := make([]int, 0, len(t.forwards))
-	for _, f := range t.forwards {
+	forwards := t.forwardSnapshot()
+	out := make([]int, 0, len(forwards))
+	for _, f := range forwards {
 		out = append(out, f.RemotePort)
 	}
 	return out
@@ -289,7 +490,9 @@ func (t *ReverseTunnel) killRemotePortHolders(client *gossh.Client, ports []int)
 			_ = killSession.Run(fmt.Sprintf("kill %s 2>/dev/null || true", pid))
 			killSession.Close()
 
-			time.Sleep(200 * time.Millisecond)
+			if !waitRetry(t.ctx, 200*time.Millisecond) {
+				return t.ctx.Err()
+			}
 			killSession, err = client.NewSession()
 			if err != nil {
 				continue
@@ -302,16 +505,19 @@ func (t *ReverseTunnel) killRemotePortHolders(client *gossh.Client, ports []int)
 	return firstErr
 }
 
-func (t *ReverseTunnel) forward(remote net.Conn, spec ForwardSpec) {
+func (t *ReverseTunnel) forward(ctx context.Context, remote net.Conn, spec ForwardSpec) {
 	defer remote.Close()
 
 	targetAddr := net.JoinHostPort(spec.TargetHost, strconv.Itoa(spec.TargetPort))
-	local, err := net.DialTimeout("tcp", targetAddr, 5*time.Second)
+	dialer := net.Dialer{Timeout: 5 * time.Second}
+	local, err := dialer.DialContext(ctx, "tcp", targetAddr)
 	if err != nil {
 		t.logger.Error("dial target failed", "addr", targetAddr, "label", spec.Label, "error", err)
 		return
 	}
 	defer local.Close()
+	closeOnCancel := context.AfterFunc(ctx, func() { _ = local.Close(); _ = remote.Close() })
+	defer closeOnCancel()
 
 	done := make(chan struct{}, 2)
 	go func() {

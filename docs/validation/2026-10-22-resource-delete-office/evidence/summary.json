@@ -1,0 +1,19 @@
+﻿{
+    "exit_code":  "0",
+    "fixture_exit_code":  "0",
+    "count":  3,
+    "results":  [
+                    "Windows hotload/PUT/隧道删除/串口删除 + 本地 SSH 转发 E2E，次数=3",
+                    "独立网关JSON/YAML新增、幂等、串口删除/端口释放/重添、保留其他映射且未打开COM"
+                ],
+    "smoke_verified":  true,
+    "fixture_coverage_verified":  true,
+    "fixture_completed":  true,
+    "test_processes_stopped":  true,
+    "original_listeners_preserved":  true,
+    "directory":  "C:\\Users\\yicong.wu\\AppData\\Local\\Temp\\serialgateway-hotload.No5bU1UV",
+    "success":  true,
+    "hashes_verified":  true,
+    "failure":  null,
+    "original_processes_preserved":  true
+}

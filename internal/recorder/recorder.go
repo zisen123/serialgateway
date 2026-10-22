@@ -16,8 +16,14 @@ type FileRecorder struct {
 	maxSize  int64
 	trimSize int64
 
-	writeCh chan []byte
-	stopCh  chan struct{}
+	writeCh  chan []byte
+	stopCh   chan struct{}
+	done     chan struct{}
+	stopOnce sync.Once
+
+	// 状态锁只协调入队与停止，不与文件写入共用锁。
+	stateMu sync.Mutex
+	stopped bool
 
 	mu       sync.Mutex
 	file     *os.File
@@ -51,6 +57,7 @@ func NewFileRecorder(device, dir string, maxSizeMB, trimSizeMB int, logger *slog
 		trimSize: int64(trimSizeMB) * 1024 * 1024,
 		writeCh:  make(chan []byte, 256),
 		stopCh:   make(chan struct{}),
+		done:     make(chan struct{}),
 		file:     f,
 		fileSize: fi.Size(),
 		logger:   logger,
@@ -60,31 +67,42 @@ func NewFileRecorder(device, dir string, maxSizeMB, trimSizeMB int, logger *slog
 	return r, nil
 }
 
-// Write 异步写入数据，不阻塞调用方。channel 满时丢弃数据。
+// Write 异步写入数据，不等待文件 I/O。channel 满或已停止时丢弃数据。
 func (r *FileRecorder) Write(data []byte) {
 	if len(data) == 0 {
+		return
+	}
+	r.stateMu.Lock()
+	if r.stopped {
+		r.stateMu.Unlock()
 		return
 	}
 	copied := make([]byte, len(data))
 	copy(copied, data)
 	select {
 	case r.writeCh <- copied:
+		r.stateMu.Unlock()
 	default:
+		r.stateMu.Unlock()
 		r.logger.Warn("recorder channel full, dropping data", "device", r.device, "bytes", len(data))
 	}
 }
 
-// Stop 停止 FileRecorder，关闭文件句柄。幂等，多次调用安全。
+// Stop 停止入队，等待已有数据排空并关闭文件。幂等，支持并发调用。
 func (r *FileRecorder) Stop() {
-	select {
-	case <-r.stopCh:
-		// 已停止
-	default:
+	r.stopOnce.Do(func() {
+		r.stateMu.Lock()
+		r.stopped = true
+		// 与 Write 共用状态锁，保证发出停止信号后不会再有新数据入队。
 		close(r.stopCh)
-	}
+		r.stateMu.Unlock()
+	})
+	<-r.done
 }
 
 func (r *FileRecorder) writeLoop() {
+	// 所有 Stop 调用均在排空和文件关闭完成后才返回。
+	defer close(r.done)
 	for {
 		select {
 		case <-r.stopCh:

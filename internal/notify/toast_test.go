@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
-	"syscall"
 	"testing"
 )
 
@@ -107,6 +107,9 @@ func TestTC04_FullPipeline_PreservesReferences(t *testing.T) {
 // TC05: PowerShell WinRT XmlDocument correctly decodes numeric character references
 // to original Chinese text (requires Windows desktop session)
 func TestTC05_PowerShellXMLParse_DecodesChineseCorrectly(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Requires Windows desktop")
+	}
 	if os.Getenv("RUN_TOAST_TEST") == "" {
 		t.Skip("Set RUN_TOAST_TEST=1 to run (requires Windows desktop)")
 	}
@@ -135,7 +138,9 @@ foreach ($text in $texts) {
 
 	cmd := exec.Command("PowerShell", "-NoProfile", "-NonInteractive",
 		"-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	if err := configureToastCommand(cmd); err != nil {
+		t.Fatal(err)
+	}
 
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -160,6 +165,9 @@ foreach ($text in $texts) {
 // TC06: End-to-end toast dispatch with Chinese content
 // (requires Windows desktop session, manual visual verification)
 func TestTC06_ActualToast_Chinese(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Requires Windows desktop")
+	}
 	if os.Getenv("RUN_TOAST_TEST") == "" {
 		t.Skip("Set RUN_TOAST_TEST=1 to run (requires Windows desktop)")
 	}
@@ -175,7 +183,9 @@ func TestTC06_ActualToast_Chinese(t *testing.T) {
 
 	cmd := exec.Command("PowerShell", "-NoProfile", "-NonInteractive",
 		"-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	if err := configureToastCommand(cmd); err != nil {
+		t.Fatal(err)
+	}
 
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

@@ -7,20 +7,22 @@ import (
 
 	"github.com/zisen123/serialgateway/internal/config"
 	"github.com/zisen123/serialgateway/internal/core"
+	"github.com/zisen123/serialgateway/internal/tunnel"
 )
 
 type Gateway struct {
-	cfg    *config.Config
-	pm     *core.PortManager
-	logger *slog.Logger
+	pm         *core.PortManager
+	runtime    *core.Runtime
+	configPath string
+	logger     *slog.Logger
 }
 
 func NewGatewayWithManager(cfg *config.Config, pm *core.PortManager, logger *slog.Logger) *Gateway {
-	return &Gateway{
-		cfg:    cfg,
-		pm:     pm,
-		logger: logger,
-	}
+	return NewGatewayWithRuntime(core.NewRuntime(cfg, pm, tunnel.NewManager(logger)), pm, "", logger)
+}
+
+func NewGatewayWithRuntime(runtime *core.Runtime, pm *core.PortManager, configPath string, logger *slog.Logger) *Gateway {
+	return &Gateway{pm: pm, runtime: runtime, configPath: configPath, logger: logger}
 }
 
 func (gw *Gateway) Handler() http.Handler {
@@ -29,12 +31,17 @@ func (gw *Gateway) Handler() http.Handler {
 	mux.HandleFunc("/api/mappings", gw.handleMappings)
 	mux.HandleFunc("/api/mappings/", gw.handleMappingDetail)
 	mux.HandleFunc("/api/config", gw.handleConfig)
+	mux.HandleFunc("/api/reload", gw.handleReload)
+	mux.HandleFunc("/api/tunnels", gw.handleTunnels)
+	mux.HandleFunc("/api/tunnels/", gw.handleTunnelDetail)
 	mux.HandleFunc("/api/notify", gw.handleNotify)
 	return mux
 }
 
 func (gw *Gateway) StartHTTP() {
-	addr := fmt.Sprintf(":%d", gw.cfg.Gateway.HTTPPort)
+	addr := fmt.Sprintf(":%d", gw.runtime.Config().Gateway.HTTPPort)
 	gw.logger.Info("HTTP API listening", "addr", addr)
-	http.ListenAndServe(addr, gw.Handler())
+	if err := http.ListenAndServe(addr, gw.Handler()); err != nil {
+		gw.logger.Error("HTTP API stopped", "error", err)
+	}
 }

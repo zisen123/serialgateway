@@ -1,0 +1,155 @@
+﻿{
+    "processes":  [
+                      {
+                          "ProcessId":  6864,
+                          "Name":  "ssh.exe",
+                          "CreationDate":  "\/Date(1792573987830)\/",
+                          "ExecutablePath":  "C:\\windows\\System32\\OpenSSH\\ssh.exe"
+                      },
+                      {
+                          "ProcessId":  8836,
+                          "Name":  "ssh.exe",
+                          "CreationDate":  "\/Date(1792574078795)\/",
+                          "ExecutablePath":  "C:\\windows\\System32\\OpenSSH\\ssh.exe"
+                      },
+                      {
+                          "ProcessId":  30160,
+                          "Name":  "serial-gateway.exe",
+                          "CreationDate":  "\/Date(1792574084410)\/",
+                          "ExecutablePath":  "C:\\Users\\yicong.wu\\Documents\\SerialGateway\\serial-gateway.exe"
+                      },
+                      {
+                          "ProcessId":  25476,
+                          "Name":  "ssh.exe",
+                          "CreationDate":  "\/Date(1792574930316)\/",
+                          "ExecutablePath":  "C:\\windows\\System32\\OpenSSH\\ssh.exe"
+                      },
+                      {
+                          "ProcessId":  8376,
+                          "Name":  "adb.exe",
+                          "CreationDate":  "\/Date(1792575457652)\/",
+                          "ExecutablePath":  "C:\\adb\\platform-tools\\adb.exe"
+                      },
+                      {
+                          "ProcessId":  10164,
+                          "Name":  "tssh.exe",
+                          "CreationDate":  "\/Date(1792576753577)\/",
+                          "ExecutablePath":  "C:\\Users\\yicong.wu\\scoop\\shims\\tssh.exe"
+                      },
+                      {
+                          "ProcessId":  19808,
+                          "Name":  "tssh.exe",
+                          "CreationDate":  "\/Date(1792576753617)\/",
+                          "ExecutablePath":  "C:\\Users\\yicong.wu\\scoop\\apps\\tssh\\current\\tssh.exe"
+                      },
+                      {
+                          "ProcessId":  20140,
+                          "Name":  "ssh.exe",
+                          "CreationDate":  "\/Date(1792579788590)\/",
+                          "ExecutablePath":  "C:\\Windows\\System32\\OpenSSH\\ssh.exe"
+                      },
+                      {
+                          "ProcessId":  33316,
+                          "Name":  "ssh.exe",
+                          "CreationDate":  "\/Date(1792651810718)\/",
+                          "ExecutablePath":  "C:\\windows\\System32\\OpenSSH\\ssh.exe"
+                      },
+                      {
+                          "ProcessId":  37524,
+                          "Name":  "ssh.exe",
+                          "CreationDate":  "\/Date(1792653895452)\/",
+                          "ExecutablePath":  "C:\\windows\\System32\\OpenSSH\\ssh.exe"
+                      }
+                  ],
+    "listeners":  [
+                      {
+                          "LocalAddress":  "127.0.0.1",
+                          "LocalPort":  5037,
+                          "OwningProcess":  8376
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2203,
+                          "OwningProcess":  30160
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2215,
+                          "OwningProcess":  30160
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2221,
+                          "OwningProcess":  30160
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2225,
+                          "OwningProcess":  30160
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2234,
+                          "OwningProcess":  30160
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2238,
+                          "OwningProcess":  30160
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  18080,
+                          "OwningProcess":  30160
+                      },
+                      {
+                          "LocalAddress":  "127.0.0.1",
+                          "LocalPort":  19825,
+                          "OwningProcess":  30160
+                      }
+                  ],
+    "mappings":  [
+                     {
+                         "baudrate":  115200,
+                         "connected":  false,
+                         "connections":  0,
+                         "serial_port":  "COM15",
+                         "ssh_port":  2215
+                     },
+                     {
+                         "baudrate":  115200,
+                         "connected":  false,
+                         "connections":  0,
+                         "serial_port":  "COM34",
+                         "ssh_port":  2234
+                     },
+                     {
+                         "baudrate":  115200,
+                         "connected":  false,
+                         "connections":  0,
+                         "serial_port":  "COM38",
+                         "ssh_port":  2238
+                     },
+                     {
+                         "baudrate":  115200,
+                         "connected":  true,
+                         "connections":  0,
+                         "serial_port":  "COM3",
+                         "ssh_port":  2203
+                     },
+                     {
+                         "baudrate":  115200,
+                         "connected":  true,
+                         "connections":  0,
+                         "serial_port":  "COM25",
+                         "ssh_port":  2225
+                     },
+                     {
+                         "baudrate":  115200,
+                         "connected":  false,
+                         "connections":  0,
+                         "serial_port":  "COM21",
+                         "ssh_port":  2221
+                     }
+                 ]
+}

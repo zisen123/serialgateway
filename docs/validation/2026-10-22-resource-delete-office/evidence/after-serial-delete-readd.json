@@ -1,0 +1,129 @@
+﻿{
+    "config":  {
+                   "gateway":  {
+                                   "http_port":  13082
+                               },
+                   "serial_defaults":  {
+                                           "baudrate":  115200,
+                                           "timeout":  5000000000,
+                                           "bytesize":  8,
+                                           "parity":  "N",
+                                           "stopbits":  1,
+                                           "write_timeout":  10000000000,
+                                           "exec_silence_timeout":  5000000000,
+                                           "exec_max_duration":  30000000000
+                                       },
+                   "ring_buffer":  {
+                                       "max_lines":  100000,
+                                       "max_bytes":  10485760
+                                   },
+                   "ssh":  {
+                               "base_port":  2200,
+                               "auth":  {
+                                            "type":  "password",
+                                            "password":  "isolated-hotload-test",
+                                            "public_keys":  null
+                                        }
+                           },
+                   "reconnect":  {
+                                     "initial_interval":  1000000000,
+                                     "max_interval":  30000000000,
+                                     "discard_input_on_disconnect":  false
+                                 },
+                   "reverse_tunnel":  {
+                                          "name":  "",
+                                          "kind":  "",
+                                          "host":  "",
+                                          "port":  0,
+                                          "user":  "",
+                                          "password":  "",
+                                          "private_key_file":  "",
+                                          "remote_port":  0,
+                                          "target_host":  "",
+                                          "local_port":  0,
+                                          "bind_address":  "",
+                                          "mode":  "",
+                                          "target_user":  "",
+                                          "target_password":  "",
+                                          "target_private_key_file":  ""
+                                      },
+                   "adb_reverse_tunnel":  {
+                                              "name":  "",
+                                              "kind":  "",
+                                              "host":  "",
+                                              "port":  0,
+                                              "user":  "",
+                                              "password":  "",
+                                              "private_key_file":  "",
+                                              "remote_port":  0,
+                                              "target_host":  "",
+                                              "local_port":  0,
+                                              "bind_address":  "",
+                                              "mode":  "",
+                                              "target_user":  "",
+                                              "target_password":  "",
+                                              "target_private_key_file":  ""
+                                          },
+                   "serial_ssh_tunnel":  {
+                                             "name":  "",
+                                             "kind":  "",
+                                             "host":  "",
+                                             "port":  0,
+                                             "user":  "",
+                                             "password":  "",
+                                             "private_key_file":  "",
+                                             "remote_port":  0,
+                                             "target_host":  "",
+                                             "local_port":  0,
+                                             "bind_address":  "",
+                                             "mode":  "",
+                                             "target_user":  "",
+                                             "target_password":  "",
+                                             "target_private_key_file":  ""
+                                         },
+                   "reverse_tunnels":  null,
+                   "file_recording":  {
+                                          "output_dir":  "./serial_logs",
+                                          "max_size_mb":  1024,
+                                          "trim_size_mb":  100
+                                      },
+                   "logging":  {
+                                   "level":  "info",
+                                   "format":  "text",
+                                   "output":  "file",
+                                   "file_path":  "./evidence/isolated-gateway.log",
+                                   "max_size_mb":  100,
+                                   "max_age_days":  30,
+                                   "max_backups":  7,
+                                   "compress":  false
+                               },
+                   "ports":  [
+                                 {
+                                     "device":  "COM10884",
+                                     "baudrate":  57600
+                                 },
+                                 {
+                                     "device":  "COM10883",
+                                     "baudrate":  9600
+                                 }
+                             ]
+               },
+    "mappings":  [
+                     {
+                         "baudrate":  9600,
+                         "connected":  false,
+                         "connections":  0,
+                         "serial_port":  "COM10883",
+                         "ssh_port":  13083,
+                         "status":  "active"
+                     },
+                     {
+                         "baudrate":  57600,
+                         "connected":  false,
+                         "connections":  0,
+                         "serial_port":  "COM10884",
+                         "ssh_port":  13084,
+                         "status":  "active"
+                     }
+                 ]
+}

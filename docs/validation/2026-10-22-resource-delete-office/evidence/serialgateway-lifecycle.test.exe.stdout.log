@@ -1,0 +1,133 @@
+=== RUN   TestApplicationReadyAndCancellation
+18:12:07.214 [32mINFO [0m SerialGateway started config=C:\Users\yicong.wu\AppData\Local\Temp\TestApplicationReadyAndCancellation238899612\002\config.yaml http_port=1390 ssh_base_port=2200
+18:12:07.225 [32mINFO [0m shutting down...
+--- PASS: TestApplicationReadyAndCancellation (0.02s)
+=== RUN   TestApplicationBindFailureDoesNotReportReady
+--- PASS: TestApplicationBindFailureDoesNotReportReady (0.00s)
+=== RUN   TestWindowsServiceReadyStopAndShutdown
+=== RUN   TestWindowsServiceReadyStopAndShutdown/stop
+=== RUN   TestWindowsServiceReadyStopAndShutdown/shutdown
+--- PASS: TestWindowsServiceReadyStopAndShutdown (0.04s)
+    --- PASS: TestWindowsServiceReadyStopAndShutdown/stop (0.02s)
+    --- PASS: TestWindowsServiceReadyStopAndShutdown/shutdown (0.02s)
+=== RUN   TestWindowsServiceStartupFailure
+=== RUN   TestWindowsServiceStartupFailure/error-before-ready
+=== RUN   TestWindowsServiceStartupFailure/nil-before-ready
+=== RUN   TestWindowsServiceStartupFailure/canceled-without-stop
+--- PASS: TestWindowsServiceStartupFailure (0.00s)
+    --- PASS: TestWindowsServiceStartupFailure/error-before-ready (0.00s)
+    --- PASS: TestWindowsServiceStartupFailure/nil-before-ready (0.00s)
+    --- PASS: TestWindowsServiceStartupFailure/canceled-without-stop (0.00s)
+=== RUN   TestWindowsServiceUnexpectedExit
+=== RUN   TestWindowsServiceUnexpectedExit/nil
+=== RUN   TestWindowsServiceUnexpectedExit/error
+=== RUN   TestWindowsServiceUnexpectedExit/canceled-without-stop
+--- PASS: TestWindowsServiceUnexpectedExit (0.00s)
+    --- PASS: TestWindowsServiceUnexpectedExit/nil (0.00s)
+    --- PASS: TestWindowsServiceUnexpectedExit/error (0.00s)
+    --- PASS: TestWindowsServiceUnexpectedExit/canceled-without-stop (0.00s)
+=== RUN   TestWindowsServiceStopResult
+=== RUN   TestWindowsServiceStopResult/nil
+=== RUN   TestWindowsServiceStopResult/canceled
+=== RUN   TestWindowsServiceStopResult/cleanup-error
+--- PASS: TestWindowsServiceStopResult (0.00s)
+    --- PASS: TestWindowsServiceStopResult/nil (0.00s)
+    --- PASS: TestWindowsServiceStopResult/canceled (0.00s)
+    --- PASS: TestWindowsServiceStopResult/cleanup-error (0.00s)
+=== RUN   TestWindowsServiceStopBeforeReady
+--- PASS: TestWindowsServiceStopBeforeReady (0.00s)
+=== RUN   TestWindowsServiceClosedControlChannel
+--- PASS: TestWindowsServiceClosedControlChannel (0.01s)
+=== RUN   TestWindowsServiceBlockedStatusStillCancels
+--- PASS: TestWindowsServiceBlockedStatusStillCancels (0.00s)
+=== RUN   TestWindowsPlatformConfigPathConsoleUnchanged
+--- PASS: TestWindowsPlatformConfigPathConsoleUnchanged (0.03s)
+=== RUN   TestApplicationReadyAndCancellation
+18:12:07.320 [32mINFO [0m SerialGateway started config=C:\Users\yicong.wu\AppData\Local\Temp\TestApplicationReadyAndCancellation677537906\002\config.yaml http_port=1394 ssh_base_port=2200
+18:12:07.320 [32mINFO [0m shutting down...
+--- PASS: TestApplicationReadyAndCancellation (0.00s)
+=== RUN   TestApplicationBindFailureDoesNotReportReady
+--- PASS: TestApplicationBindFailureDoesNotReportReady (0.00s)
+=== RUN   TestWindowsServiceReadyStopAndShutdown
+=== RUN   TestWindowsServiceReadyStopAndShutdown/stop
+=== RUN   TestWindowsServiceReadyStopAndShutdown/shutdown
+--- PASS: TestWindowsServiceReadyStopAndShutdown (0.04s)
+    --- PASS: TestWindowsServiceReadyStopAndShutdown/stop (0.02s)
+    --- PASS: TestWindowsServiceReadyStopAndShutdown/shutdown (0.02s)
+=== RUN   TestWindowsServiceStartupFailure
+=== RUN   TestWindowsServiceStartupFailure/error-before-ready
+=== RUN   TestWindowsServiceStartupFailure/nil-before-ready
+=== RUN   TestWindowsServiceStartupFailure/canceled-without-stop
+--- PASS: TestWindowsServiceStartupFailure (0.00s)
+    --- PASS: TestWindowsServiceStartupFailure/error-before-ready (0.00s)
+    --- PASS: TestWindowsServiceStartupFailure/nil-before-ready (0.00s)
+    --- PASS: TestWindowsServiceStartupFailure/canceled-without-stop (0.00s)
+=== RUN   TestWindowsServiceUnexpectedExit
+=== RUN   TestWindowsServiceUnexpectedExit/nil
+=== RUN   TestWindowsServiceUnexpectedExit/error
+=== RUN   TestWindowsServiceUnexpectedExit/canceled-without-stop
+--- PASS: TestWindowsServiceUnexpectedExit (0.00s)
+    --- PASS: TestWindowsServiceUnexpectedExit/nil (0.00s)
+    --- PASS: TestWindowsServiceUnexpectedExit/error (0.00s)
+    --- PASS: TestWindowsServiceUnexpectedExit/canceled-without-stop (0.00s)
+=== RUN   TestWindowsServiceStopResult
+=== RUN   TestWindowsServiceStopResult/nil
+=== RUN   TestWindowsServiceStopResult/canceled
+=== RUN   TestWindowsServiceStopResult/cleanup-error
+--- PASS: TestWindowsServiceStopResult (0.00s)
+    --- PASS: TestWindowsServiceStopResult/nil (0.00s)
+    --- PASS: TestWindowsServiceStopResult/canceled (0.00s)
+    --- PASS: TestWindowsServiceStopResult/cleanup-error (0.00s)
+=== RUN   TestWindowsServiceStopBeforeReady
+--- PASS: TestWindowsServiceStopBeforeReady (0.00s)
+=== RUN   TestWindowsServiceClosedControlChannel
+--- PASS: TestWindowsServiceClosedControlChannel (0.01s)
+=== RUN   TestWindowsServiceBlockedStatusStillCancels
+--- PASS: TestWindowsServiceBlockedStatusStillCancels (0.00s)
+=== RUN   TestWindowsPlatformConfigPathConsoleUnchanged
+--- PASS: TestWindowsPlatformConfigPathConsoleUnchanged (0.02s)
+=== RUN   TestApplicationReadyAndCancellation
+18:12:07.407 [32mINFO [0m SerialGateway started config=C:\Users\yicong.wu\AppData\Local\Temp\TestApplicationReadyAndCancellation240778097\002\config.yaml http_port=1396 ssh_base_port=2200
+18:12:07.408 [32mINFO [0m shutting down...
+--- PASS: TestApplicationReadyAndCancellation (0.00s)
+=== RUN   TestApplicationBindFailureDoesNotReportReady
+--- PASS: TestApplicationBindFailureDoesNotReportReady (0.00s)
+=== RUN   TestWindowsServiceReadyStopAndShutdown
+=== RUN   TestWindowsServiceReadyStopAndShutdown/stop
+=== RUN   TestWindowsServiceReadyStopAndShutdown/shutdown
+--- PASS: TestWindowsServiceReadyStopAndShutdown (0.04s)
+    --- PASS: TestWindowsServiceReadyStopAndShutdown/stop (0.02s)
+    --- PASS: TestWindowsServiceReadyStopAndShutdown/shutdown (0.02s)
+=== RUN   TestWindowsServiceStartupFailure
+=== RUN   TestWindowsServiceStartupFailure/error-before-ready
+=== RUN   TestWindowsServiceStartupFailure/nil-before-ready
+=== RUN   TestWindowsServiceStartupFailure/canceled-without-stop
+--- PASS: TestWindowsServiceStartupFailure (0.00s)
+    --- PASS: TestWindowsServiceStartupFailure/error-before-ready (0.00s)
+    --- PASS: TestWindowsServiceStartupFailure/nil-before-ready (0.00s)
+    --- PASS: TestWindowsServiceStartupFailure/canceled-without-stop (0.00s)
+=== RUN   TestWindowsServiceUnexpectedExit
+=== RUN   TestWindowsServiceUnexpectedExit/nil
+=== RUN   TestWindowsServiceUnexpectedExit/error
+=== RUN   TestWindowsServiceUnexpectedExit/canceled-without-stop
+--- PASS: TestWindowsServiceUnexpectedExit (0.00s)
+    --- PASS: TestWindowsServiceUnexpectedExit/nil (0.00s)
+    --- PASS: TestWindowsServiceUnexpectedExit/error (0.00s)
+    --- PASS: TestWindowsServiceUnexpectedExit/canceled-without-stop (0.00s)
+=== RUN   TestWindowsServiceStopResult
+=== RUN   TestWindowsServiceStopResult/nil
+=== RUN   TestWindowsServiceStopResult/canceled
+=== RUN   TestWindowsServiceStopResult/cleanup-error
+--- PASS: TestWindowsServiceStopResult (0.00s)
+    --- PASS: TestWindowsServiceStopResult/nil (0.00s)
+    --- PASS: TestWindowsServiceStopResult/canceled (0.00s)
+    --- PASS: TestWindowsServiceStopResult/cleanup-error (0.00s)
+=== RUN   TestWindowsServiceStopBeforeReady
+--- PASS: TestWindowsServiceStopBeforeReady (0.00s)
+=== RUN   TestWindowsServiceClosedControlChannel
+--- PASS: TestWindowsServiceClosedControlChannel (0.01s)
+=== RUN   TestWindowsServiceBlockedStatusStillCancels
+--- PASS: TestWindowsServiceBlockedStatusStillCancels (0.00s)
+=== RUN   TestWindowsPlatformConfigPathConsoleUnchanged
+--- PASS: TestWindowsPlatformConfigPathConsoleUnchanged (0.02s)
+PASS

@@ -2,6 +2,7 @@ package http
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -9,8 +10,10 @@ import (
 	"time"
 
 	"github.com/zisen123/serialgateway/internal/config"
+	"github.com/zisen123/serialgateway/internal/core"
 	"github.com/zisen123/serialgateway/internal/serial"
 	"github.com/zisen123/serialgateway/internal/ssh"
+	"github.com/zisen123/serialgateway/internal/tunnel"
 )
 
 func writeJSON(w http.ResponseWriter, code int, data interface{}) {
@@ -29,15 +32,16 @@ func (gw *Gateway) handleGetPorts(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
+	cfg := gw.runtime.Config()
 	result := make([]map[string]interface{}, 0, len(ports))
 	for _, p := range ports {
-		baudrate := gw.cfg.SerialDefaults.Baudrate
-		for _, cp := range gw.cfg.Ports {
+		baudrate := cfg.SerialDefaults.Baudrate
+		for _, cp := range cfg.Ports {
 			if cp.Device == p.Device && cp.Baudrate != 0 {
 				baudrate = cp.Baudrate
 			}
 		}
-		sshPort := ssh.PortMapping(p.Device, gw.cfg)
+		sshPort := ssh.PortMapping(p.Device, cfg)
 		status := "inactive"
 		srv := gw.pm.GetServer(p.Device)
 		if srv != nil && srv.IsRunning() {
@@ -67,19 +71,7 @@ func (gw *Gateway) handleMappings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (gw *Gateway) handleGetMappings(w http.ResponseWriter, r *http.Request) {
-	mappings := gw.pm.Mappings()
-	result := make([]map[string]interface{}, 0, len(mappings))
-	for _, m := range mappings {
-		srv := gw.pm.GetServer(m["serial_port"].(string))
-		result = append(result, map[string]interface{}{
-			"serial_port": m["serial_port"],
-			"ssh_port":    m["ssh_port"],
-			"connections": 0,
-			"baudrate":    srv.Session().Baudrate(),
-			"connected":   srv.Session().IsConnected(),
-		})
-	}
-	writeJSON(w, 200, map[string]interface{}{"mappings": result})
+	writeJSON(w, 200, map[string]interface{}{"mappings": gw.pm.Mappings()})
 }
 
 func (gw *Gateway) handleCreateMapping(w http.ResponseWriter, r *http.Request) {
@@ -94,7 +86,7 @@ func (gw *Gateway) handleCreateMapping(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": "device is required"})
 		return
 	}
-	srv, err := gw.pm.AddMapping(req.Device)
+	srv, err := gw.runtime.AddMapping(req.Device)
 	if err != nil {
 		if strings.Contains(err.Error(), "already exists") {
 			writeJSON(w, 409, map[string]string{"error": err.Error()})
@@ -116,9 +108,16 @@ func (gw *Gateway) handleMappingDetail(w http.ResponseWriter, r *http.Request) {
 	device := parts[0]
 
 	if r.Method == "DELETE" && len(parts) == 1 {
-		err := gw.pm.RemoveMapping(device)
+		err := gw.runtime.RemoveMapping(device)
 		if err != nil {
-			writeJSON(w, 404, map[string]string{"error": err.Error()})
+			code := http.StatusInternalServerError
+			switch {
+			case errors.Is(err, core.ErrMappingNotFound):
+				code = http.StatusNotFound
+			case errors.Is(err, tunnel.ErrStopped):
+				code = http.StatusServiceUnavailable
+			}
+			writeJSON(w, code, map[string]string{"error": err.Error()})
 			return
 		}
 		writeJSON(w, 200, map[string]interface{}{
@@ -158,16 +157,22 @@ func (gw *Gateway) handleMappingDetail(w http.ResponseWriter, r *http.Request) {
 func (gw *Gateway) handleConfig(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case "GET":
-		writeJSON(w, 200, gw.cfg)
+		writeJSON(w, 200, gw.runtime.Config())
 	case "PUT":
-		var newCfg config.Config
-		if err := json.NewDecoder(r.Body).Decode(&newCfg); err != nil {
-			writeJSON(w, 400, map[string]string{"error": "invalid config"})
+		var newCfg *config.Config
+		if err := decodeRequest(w, r, &newCfg); err != nil {
+			writeJSON(w, 400, map[string]string{"error": "invalid config: " + err.Error()})
 			return
 		}
-		config.ApplyDefaults(&newCfg)
-		gw.cfg = &newCfg
-		writeJSON(w, 200, gw.cfg)
+		if newCfg == nil {
+			writeJSON(w, 400, map[string]string{"error": "config must be an object, not null"})
+			return
+		}
+		if _, err := gw.runtime.ApplyConfig(newCfg); err != nil {
+			writeReloadError(w, err)
+			return
+		}
+		writeJSON(w, 200, gw.runtime.Config())
 	default:
 		writeJSON(w, 405, map[string]string{"error": "method not allowed"})
 	}
@@ -225,6 +230,7 @@ func (gw *Gateway) handleLog(w http.ResponseWriter, r *http.Request, srv *ssh.SS
 }
 
 func (gw *Gateway) handleWrite(w http.ResponseWriter, r *http.Request, srv *ssh.SSHServer) {
+	cfg := gw.runtime.Config()
 	if r.Method != "POST" {
 		writeJSON(w, 405, map[string]string{"error": "method not allowed, use POST"})
 		return
@@ -258,7 +264,7 @@ func (gw *Gateway) handleWrite(w http.ResponseWriter, r *http.Request, srv *ssh.
 	var writeErr error
 	select {
 	case writeErr = <-writeReq.Done:
-	case <-time.After(gw.cfg.SerialDefaults.WriteTimeout):
+	case <-time.After(cfg.SerialDefaults.WriteTimeout):
 		writeErr = fmt.Errorf("write timeout")
 	}
 

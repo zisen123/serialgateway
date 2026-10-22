@@ -1,6 +1,7 @@
 package tunnel
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"log/slog"
@@ -36,38 +37,29 @@ type Tunnel interface {
 type LocalForward struct {
 	cfg    *config.ReverseTunnelConfig
 	logger *slog.Logger
-	stopCh chan struct{}
-	once   sync.Once
-	wg     sync.WaitGroup
+	*tunnelLifecycle
 }
 
 func NewLocalForward(cfg *config.ReverseTunnelConfig, logger *slog.Logger) *LocalForward {
 	return &LocalForward{
-		cfg:    cfg,
-		logger: logger.With("component", "tunnel", "kind", "local_forward"),
-		stopCh: make(chan struct{}),
+		cfg:             cfg,
+		logger:          logger.With("component", "tunnel", "kind", "local_forward"),
+		tunnelLifecycle: newTunnelLifecycle(),
 	}
 }
 
-func (t *LocalForward) Start() {
-	t.wg.Add(1)
-	go t.run()
-}
+func (t *LocalForward) Start() { t.start(t.run) }
 
-func (t *LocalForward) Stop() {
-	t.once.Do(func() {
-		close(t.stopCh)
-	})
-	t.wg.Wait()
-}
+func (t *LocalForward) Stop() { t.stop() }
 
 func (t *LocalForward) run() {
-	defer t.wg.Done()
-
 	interval := 1 * time.Second
 	const maxInterval = 30 * time.Second
 
 	for {
+		if t.ctx.Err() != nil {
+			return
+		}
 		err := t.serve()
 		if err == nil {
 			return
@@ -77,7 +69,9 @@ func (t *LocalForward) run() {
 			return
 		default:
 			t.logger.Error("reconnect failed", "error", err, "retry_interval", interval)
-			time.Sleep(interval)
+			if !waitRetry(t.ctx, interval) {
+				return
+			}
 			interval *= 2
 			if interval > maxInterval {
 				interval = maxInterval
@@ -89,29 +83,13 @@ func (t *LocalForward) run() {
 func (t *LocalForward) serve() error {
 	addr := net.JoinHostPort(t.cfg.Host, fmt.Sprintf("%d", t.cfg.Port))
 
-	auths := []gossh.AuthMethod{}
-	if t.cfg.PrivateKeyFile != "" {
-		signer, err := loadPrivateKey(t.cfg.PrivateKeyFile)
-		if err != nil {
-			return fmt.Errorf("load private key: %w", err)
-		}
-		auths = append(auths, gossh.PublicKeys(signer))
+	clientCfg, err := clientConfig(t.cfg.User, t.cfg.Password, t.cfg.PrivateKeyFile)
+	if err != nil {
+		return err
 	}
-	if t.cfg.Password != "" {
-		auths = append(auths, gossh.Password(t.cfg.Password))
-	}
-	if len(auths) == 0 {
-		return fmt.Errorf("no authentication method configured (set password or private_key_file)")
-	}
-
-	clientCfg := &gossh.ClientConfig{
-		User:            t.cfg.User,
-		Auth:            auths,
-		HostKeyCallback: gossh.InsecureIgnoreHostKey(),
-		Timeout:         10 * time.Second,
-	}
-
-	client, err := gossh.Dial("tcp", addr, clientCfg)
+	ctx, cancel := context.WithCancel(t.ctx)
+	defer cancel()
+	client, err := dialSSH(ctx, addr, clientCfg)
 	if err != nil {
 		return fmt.Errorf("dial %s: %w", addr, err)
 	}
@@ -139,7 +117,7 @@ func (t *LocalForward) serve() error {
 
 	// Detect half-dead TCP connections: without keepalives a silently-dropped
 	// link leaves the tunnel "connected" forever while every forward is dead.
-	go keepAliveMonitor(client, t.stopCh, t.logger, func(err error) {
+	go keepAliveMonitor(client, ctx.Done(), t.logger, func(err error) {
 		t.logger.Warn("ssh keepalive failed, connection likely dead", "error", err)
 	})
 
@@ -148,11 +126,9 @@ func (t *LocalForward) serve() error {
 	var shutdownOnce sync.Once
 	shutdown := func() { shutdownOnce.Do(func() { _ = ln.Close() }) }
 
-	// Tear down when asked to stop.
-	go func() {
-		<-t.stopCh
-		shutdown()
-	}()
+	// 每轮连接单独取消，避免每次重试遗留一个等待停止的协程。
+	closeOnStop := context.AfterFunc(ctx, shutdown)
+	defer closeOnStop()
 
 	// Reconnect when the SSH connection drops underneath us.
 	sshClosed := make(chan error, 1)

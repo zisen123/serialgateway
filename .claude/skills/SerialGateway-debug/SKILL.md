@@ -30,6 +30,17 @@ Use this skill when working on SerialGateway features and you need to **debug, v
    ```
 6. **Write logs to a separate file** such as `gateway-test-ssh.log`.
 
+## API 热加载
+
+- [[references/api-hotload.md]] — 隔离验收 playbook、配置快照/回滚/有界停止；⚠️ `accepted` 不等于连接，采样一致不证明全过程零中断。
+- [[scripts/office-hotload-test.sh]] — 办公机测试 EXE 构建、上传核 hash、fixture/smoke 与本次 PID 清理；先 `--plan-only`，执行远端流程需明确授权。
+- [[../../../docs/validation/2026-10-22-api-hotload-office/README.md]] @ 工作区 `serialgateway` — Windows 重复 3 次验收及参数/退出码取证，未测真实 COM。
+
+## SSH 通道与服务
+
+- [[references/ssh-channels.md]] — 工作站到办公机系统 SSH 的只读对比、低并发复测及 MaxStartups 拒绝判定；系统通道不自动回退桌面。
+- [[references/windows-service.md]] — 用户授权的原生 SCM 正式部署、备份与服务验收；Session 0 与实际隧道连通性分开验证。
+
 ## Proven debug patterns
 
 ### Pattern A — localhost SSH target
@@ -121,7 +132,7 @@ Then the remote user connects to the gateway endpoint as usual, but the host key
 
 ### Pattern D — serial_ssh_tunnel (all COM ports, ports kept identical)
 
-`serial_ssh_tunnel` opens **one** SSH connection and forwards **every** COM port in `ports` to the server using the **same** port number as locally (COM3 → 2203, COM25 → 2225; port = `ssh.base_port + COM number`). Unlike Patterns A–C this needs real COM ports, so it usually can't run fully isolated with `ports: []` — validate it against the live gateway (or a test instance that owns spare COM ports), and set `bind_address: "0.0.0.0"` only if the server's LAN must reach it (see GatewayPorts below).
+`serial_ssh_tunnel` 启动时用一个 SSH 连接转发 `ports` 中的所有串口，端口与本地一致（COM3→2203，COM25→2225，规则为 `ssh.base_port + COM number`）。热加载仅为新增端口建独立子连接，保留原连接；空 `ports` 也登记逻辑隧道。协议验证可用本地 relay 和不存在的 COM 编号，SSH 握手不开串口；真实串口读写须用备用 COM 或经授权的现场验证。只有明确需要 LAN 访问才设置 `bind_address: "0.0.0.0"`，并核远端 GatewayPorts。
 
 ```yaml
 serial_ssh_tunnel:
@@ -135,7 +146,7 @@ serial_ssh_tunnel:
 Per-port fields (`remote_port`/`target_host`/`local_port`) are **ignored** — they're auto-derived. Startup log shows one `forwarding ... label=COMxx` line per port:
 
 ```
-serial SSH reverse tunnel started host=... bind_address=0.0.0.0 forwards=4
+tunnel accepted name=serial_ssh_tunnel kind=serial_ssh forwards=4 delta_forwards=4 state=accepted
 forwarding component=tunnel remote=0.0.0.0:2203 target_host=127.0.0.1 target_port=2203 label=COM3
 ```
 
@@ -168,7 +179,7 @@ logging: { output: "file", file_path: "gateway-test-42.log" }
 ports: []
 ```
 
-Startup log confirms it: `reverse tunnel started name=host-192.168.42.1-ssh ... remote_port=10001 target_host=192.168.42.1 target_port=22` followed by `forwarding ... remote=127.0.0.1:10001 target_host=192.168.42.1 target_port=22`. Probe from the server exactly like Patterns A–C (swap the port to `10001`). When reversing several host-side IPs, keep `remote_port = 10000 + last octet` so ports stay collision-free and self-documenting (assumes all targets share one /24). `remote_port` is manual — the gateway does **not** derive it from the IP.
+登记日志为 `tunnel accepted name=host-192.168.42.1-ssh ... state=accepted`，实际连通后另有 `forwarding ... remote=127.0.0.1:10001 target_host=192.168.42.1 target_port=22`；只有 accepted 不能确认连接。 Probe from the server exactly like Patterns A–C (swap the port to `10001`). When reversing several host-side IPs, keep `remote_port = 10000 + last octet` so ports stay collision-free and self-documenting (assumes all targets share one /24). `remote_port` is manual — the gateway does **not** derive it from the IP.
 
 ### The GatewayPorts pitfall (bind_address: 0.0.0.0)
 
@@ -345,8 +356,8 @@ Typical useful logs:
 
 Look for lines like:
 
-- `reverse tunnel started ... target_host=... target_port=...`
-- `serial SSH reverse tunnel started ... forwards=<N>` (one connection, N forwards)
+- `tunnel accepted name=<name> kind=<kind> forwards=<N> delta_forwards=<M> state=accepted`：只确认登记，旧二进制可能使用 `reverse tunnel started` 日志。
+- 热加载 serial 的每个 delta 子连接独立；检查新增端口实际 `forwarding`，不要把逻辑隧道总数当连接数。
 - `connected component=tunnel addr=... forwards=<N>`
 - `forwarding component=tunnel remote=<bind>:<port> target_host=... target_port=... label=COMxx`
 
@@ -369,7 +380,7 @@ Common temporary artifacts to clean up when done:
 
 ## Promote a config change to the live gateway (only when explicitly asked)
 
-Editing `serial-gateway.yaml` does **not** affect the running gateway — it must be restarted. This is the one time you touch the live process, so **do it only on an explicit request**, and warn that it briefly drops all serial-SSH / tunnel / ADB connections. Order matters:
+新增串口/隧道时，编辑启动 YAML 后调用 `POST /api/reload` 即可增量生效，调用本身也需用户授权；它不删除或修改既有项。**升级二进制或修改全局参数** 才需要下面的重启流程；仅在用户明确要求时执行，并提醒会短暂断开串口 SSH / 隧道 / ADB 连接。顺序如下：
 
 **1. Recover exactly how the live process was started** (so you relaunch it identically):
 
@@ -443,14 +454,14 @@ Cross-cutting rules:
 - `ports: []` is the safest option when the main gateway may already hold the COM ports.
 - A reverse-tunneled SSH probe that reaches `Permission denied` is enough to prove the tunnel path worked.
 - Use separate HTTP ports (`18081`, `18082`) and separate SSH base ports (`32000`, `32100`) to avoid colliding with the normal gateway.
-- `serial_ssh_tunnel` forwards **all** COM ports over one connection at identical port numbers (COM3→2203). It needs real COM ports, so it's validated against the live gateway, not an isolated `ports: []` instance — probe every port, not just one.
+- `serial_ssh_tunnel` 的相同端口映射和热增子连接见 Pattern D；协议测试可隔离，真实 COM 读写另行授权。每个转发都要探测，不能只验证第一口。
 - **The gateway log's `remote=0.0.0.0:<port>` is the requested bind, not the effective one.** If the server lacks `GatewayPorts yes`, sshd silently rebinds to `127.0.0.1` with no error. Always verify the real bind with `ss -tlnp | grep ':<port> '` on the server.
 - Interpreting a serial-port probe: `Permanently added '[127.0.0.1]:<port>' (ED25519)` + `Permission denied (password).` = full path success (host key negotiated, only auth withheld).
 - When driving remote checks through the Bash tool via `ssh host "cmd"`, filter OpenSSH's post-quantum warning (`grep -v "WARNING\|store now\|openssh.com/pq"`), and clean up probe-written known_hosts with `ssh-keygen -R "[127.0.0.1]:<port>"`. `sudo sshd -T` won't work under `BatchMode=yes` (password prompt) — infer GatewayPorts from the actual bind instead.
 - The `reverse_tunnels:` list is the right vehicle for an ad-hoc "expose this host:port" test (Pattern E): blank the three named tunnels with `host: ""`, keep `ports: []`, declare one entry. `remote_port` is manual — a good self-documenting convention is `10000 + last octet` of the target IP (same-/24 assumption).
 - `Test-NetConnection` proved unreliable here (hung, no output under `-NoProfile`). A `TcpClient` with `WaitOne(<ms>)` gives a fast, deterministic yes/no. Also check `Get-NetIPAddress` — an IP like `192.168.42.1` may be a peer, while this host is `192.168.42.4`.
-- Applying a `serial-gateway.yaml` change to the live gateway = **stop → rebuild `serial-gateway.exe` → start** (in that order). The running binary is usually older than the just-added feature, and Windows locks the running exe so you can't rebuild until it's stopped. Recover the exact relaunch command with `Get-CimInstance Win32_Process -Filter 'ProcessId=<pid>'` and start with `-WorkingDirectory <repo root>` (the `--config` path is relative). Only do this when the user explicitly asks — it drops all live connections briefly. **This whole flow is now automated: run `restart.bat` / `restart-gateway.ps1` (stop → clean stale server sessions → rebuild → start → verify) instead of doing it by hand.**
-- Restart sanity: after relaunch the log should show one `connected`/`forwarding` per tunnel (named ones + every `reverse_tunnels` entry) and every COM port's `SSH server listening` + `started mapping`. A `reverse_tunnels` entry appears as `reverse tunnel started name=<name> ...`. `restart-gateway.ps1` performs these checks automatically and exits non-zero with the failing ports.
+- 新增 YAML 资源由获授权的 `POST /api/reload` 生效。二进制升级或全局配置变更才走 **stop → rebuild `serial-gateway.exe` → start**。 The running binary is usually older than the just-added feature, and Windows locks the running exe so you can't rebuild until it's stopped. Recover the exact relaunch command with `Get-CimInstance Win32_Process -Filter 'ProcessId=<pid>'` and start with `-WorkingDirectory <repo root>` (the `--config` path is relative). Only do this when the user explicitly asks — it drops all live connections briefly. **This whole flow is now automated: run `restart.bat` / `restart-gateway.ps1` (stop → clean stale server sessions → rebuild → start → verify) instead of doing it by hand.**
+- Restart sanity: after relaunch the log should show one `connected`/`forwarding` per tunnel (named ones + every `reverse_tunnels` entry) and every COM port's `SSH server listening` + `started mapping`. 新管理器的条目登记为 `tunnel accepted name=<name> ...`，确认实际 `connected`/`forwarding` 后再做端口探测。 `restart-gateway.ps1` performs these checks automatically and exits non-zero with the failing ports.
 - **`ssh: tcpip-forward request denied by peer` means the remote port is already held** — not that the server refuses forwarding. Two holder kinds seen in the wild: (a) half-open sshd sessions of a killed gateway (the server never noticed; kill my `sshd: <user>@notty` sessions), (b) a stray client that grabbed the freed port (an `adb` client auto-starting a server on 15037; visible in `ss -tlnp` — as your own process it IS killable). Root-held listeners show no pid in `ss -tlnp` — unfixable without root. `clean-tunnel-ports.ps1` automates the whole diagnosis + kill; prefer it over manual ssh.
 - **Without root, per-session client attribution is impossible**: the session's TCP socket belongs to the privileged sshd process, `ss -tnp` shows no pid for it, `/proc/<pid>/fd` and `/proc/<pid>/environ` of other processes are blocked (ptrace hardening). So "kill only sessions opened from THIS machine" cannot be implemented; the workable scope is "my `@notty` sessions" (tunnel-style; interactive shells are `@pts/*`, ssh clients running on the server appear as `ssh ...` commands, not `sshd:`).
 - **`denied by peer` that instantly recurs after cleanup = a respawner, not a stale holder.** Seen 2026-08-27: killing the adb holding 15037 was followed by a brand-new `adb -L tcp:15037 fork-server` within 1s. Root cause: another Claude Code session on the server had left a background watcher `until adb -P 15037 devices | grep -q '^<serial>.*device$'; do sleep 5; done`. Every `adb -P 15037 devices` client call auto-starts a local fork-server listening on 15037 — which blocks the gateway's tunnel, the watcher's own only path to the device: a self-sustaining deadlock (the device was connected all along). Diagnosis: `cat /proc/<adb-pid>/environ | tr '\0' '\n'` (own processes are readable) → `PWD=` showed the owning project dir and `AI_AGENT=claude-code` confirmed the session type; then `pgrep -u $USER -x sleep` + parent `args=` found the literal loop. Fix: kill the watcher bash (and its sleep child) **and** the fork-server in one pass — killing only adb just loses the race. After the gateway rebinds, `adb -P 15037 devices` server-side shows the devices, so the watcher's goal is achieved by the tunnel itself. Lesson: before blaming a "stray adb", check whether something on the server keeps calling `adb -P <port>` — look for `until adb`/`while adb` loops in `ps -u $USER -o pid,ppid,args`.

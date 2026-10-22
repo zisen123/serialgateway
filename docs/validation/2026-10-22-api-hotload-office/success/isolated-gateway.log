@@ -1,0 +1,10 @@
+15:28:07.154 INFO  SerialGateway started http_port=8697 ssh_base_port=2200
+15:28:07.154 INFO  HTTP API listening addr=:8697
+15:28:07.769 INFO  generated new host key device=COM6498 path=host_key
+15:28:07.769 INFO  file recorder started device=COM6498 dir=./serial_logs
+15:28:07.770 INFO  started mapping device=COM6498 ssh_port=8698
+15:28:07.770 INFO  SSH server listening device=COM6498 port=8698
+15:28:07.838 INFO  loaded host key device=COM6499 path=host_key
+15:28:07.838 INFO  file recorder started device=COM6499 dir=./serial_logs
+15:28:07.838 INFO  started mapping device=COM6499 ssh_port=8699
+15:28:07.838 INFO  SSH server listening device=COM6499 port=8699

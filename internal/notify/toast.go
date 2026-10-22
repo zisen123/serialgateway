@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
-	"syscall"
 )
 
 const appID = "SerialGateway.Notifier"
@@ -96,9 +95,11 @@ func showImpl(title, content, duration string) error {
 	script := powershellScript(xml)
 	encoded := encodeUTF16LEBase64(script)
 
-		cmd := exec.Command("PowerShell", "-NoProfile", "-NonInteractive",
+	cmd := exec.Command("PowerShell", "-NoProfile", "-NonInteractive",
 		"-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	if err := configureToastCommand(cmd); err != nil {
+		return err
+	}
 
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
