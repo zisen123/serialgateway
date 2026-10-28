@@ -5,7 +5,7 @@
 用于验证新串口/隧道可通过 API 增量启动，且无需替换已有实例。请求结构及持久化约定以项目 `README.md` 的“热加载新串口和隧道”为准：JSON 只含资源，空请求体读取启动 YAML；省略项不删除，已有项不重建，JSON 不写回 YAML。
 
 - `202` / `accepted` 只确认后台隧道请求登记；串口 SSH 已绑定不等于物理 COM 已打开。
-- 测试版初始使用 `ports: []`，禁用全部生产隧道，使用独立工作目录、配置、host key、日志和录制目录。
+- 测试版初始使用 `ports: []` 且 `serial_discovery.enabled: false`，禁用全部生产隧道，使用独立工作目录、配置、host key、日志和录制目录。自动发现专项验收另按 [[serial-discovery.md]]。
 - 隧道协议测试使用本地 SSH relay/echo fixture。串口映射使用不存在的 COM 编号，只验证握手，不开 session、不调用 `/write` 或 `/exec`。
 - 二进制升级、全局端口/认证/默认值变化仍需获明确授权后重启；新增资源优先 API。
 
@@ -38,7 +38,7 @@ PowerShell 退出码、数组 splat、BOM 与原始日志判定统一读取 [[/h
 
 ### 验收覆盖
 
-1. `go test -race ./...` 建立本地回归基线。Windows HTTP 测试程序运行 `TestReload|TestPutConfig`：三种隧道、幂等、端口冲突回滚、YAML 默认值及 PUT 边界；不使用真实 COM。
+1. `go test -race ./... -skip '^(TestRealPort|TestSSHEcho)'` 建立不触碰真实串口的本地回归基线。Windows HTTP 测试程序运行 `TestReload|TestPutConfig|TestDeleteTunnel|TestDeleteSerial`：三种隧道、幂等、端口冲突回滚、YAML 默认值、PUT 边界及删除；不使用真实 COM。
 2. 在独立网关 POST JSON 新资源，查询 mappings/tunnels；新串口应展示请求波特率和 SSH 监听，新串口应出现在所有 `serial_ssh` 转发表。
 3. 保持一条已验证的测试连接，再追加第二资源。原连接必须继续往返；重复相同请求的新增列表应为空，不能只看 HTTP 成功码。
 4. 验证冲突名称、改旧波特率、端口冲突/无效私钥：请求拒绝，配置未改变，旧资源仍可用。密钥路径须持续可读；当前每次 Prepare 会重新校验。

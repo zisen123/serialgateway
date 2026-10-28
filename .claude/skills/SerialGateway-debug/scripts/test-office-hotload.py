@@ -58,6 +58,12 @@ if kind == 'runner':
     if mode == 'emptycode': summary['fixture_exit_code'] = None
     if mode == 'wrongcount': summary['count'] += 1
     if mode == 'missingguard': del summary['test_processes_stopped']
+    if os.environ.get('MOCK_DISCOVERY') == '1':
+        summary.update(discovery=True, discovery_fixture_verified=True, discovery_cli_verified=True,
+                       discovery_suppression_verified=True, discovery_restore_verified=True)
+        if mode == 'nodiscoverycli': summary['discovery_cli_verified'] = False
+        if mode == 'nodiscoverykey': del summary['discovery_restore_verified']
+    if mode == 'unexpecteddiscovery': summary['discovery'] = True
     if mode == 'nativefail':
         summary['success'] = False; summary['fixture_exit_code'] = '-1073741819'
     if mode != 'passonly':
@@ -76,6 +82,10 @@ class OfflineContract(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.repo = self.root/'repo space'
         self.repo.mkdir(); (self.repo/'go.mod').write_text('module mock\n')
+        for rel, body in (('internal/core/d_test.go', 'func TestDiscoveryB(t *testing.T) {}\nfunc TestDiscoveryA(t *testing.T) {}\nfunc TestOther(t *testing.T) {}\n'),
+                          ('internal/config/d_test.go', 'func TestSerialDiscoveryDefaults(t *testing.T) {}\n'),
+                          ('cmd/serial-gateway/a_test.go', 'func TestApplicationReady(t *testing.T) {}\nfunc TestWindowsServiceStop(t *testing.T) {}\nfunc TestWindowsPlatformX(t *testing.T) {}\n')):
+            path = self.repo/rel; path.parent.mkdir(parents=True); path.write_text('package x\n'+body)
         self.bin = self.root/'bin'; self.bin.mkdir()
         self.remote = self.root/'remote'; self.remote.mkdir()
         self.calls = self.root/'calls.jsonl'
@@ -178,6 +188,91 @@ class OfflineContract(unittest.TestCase):
                     self.assertEqual((output/'run.full.rc').read_text(),'-1073741819\n')
                 if mode in ('setupfail','uploadfail','downloadfail'):
                     self.assertIn('outcome=unknown', (output/'result.txt').read_text())
+
+    def test_discovery_plan_adds_scenario_without_changing_default(self):
+        default = self.root/'default-plan'
+        self.assertEqual(self.run_script('--plan-only', output=default).returncode, 0)
+        self.assertFalse((default/'bundle/scenario.json').exists())
+        self.assertIn('serial_discovery: {enabled: false}', (default/'bundle/isolated.template.yaml').read_text())
+        out = self.root/'discovery-plan'
+        self.assertEqual(self.run_script('--discovery', '--plan-only', output=out).returncode, 0)
+        self.assertEqual(self.call_list(), [])
+        scenario = json.loads((out/'bundle/scenario.json').read_text())
+        suites = {item['name']: item for item in scenario['suites']}
+        self.assertEqual(suites['core']['expected'], ['TestDiscoveryA', 'TestDiscoveryB'])
+        self.assertEqual(suites['config']['run'], '^TestSerialDiscovery')
+        self.assertEqual(suites['app']['expected'], ['TestApplicationReady', 'TestWindowsServiceStop'])
+        template = (out/'bundle/isolated.discovery.template.yaml').read_text()
+        for needle in ('serial_discovery: {enabled: true', 'ports: []', 'reverse_tunnel: {host: ""}',
+                       'adb_reverse_tunnel: {host: ""}', 'serial_ssh_tunnel: {host: ""}', 'reverse_tunnels: []'):
+            self.assertIn(needle, template)
+        self.assertIn('discovery=true', (out/'result.txt').read_text())
+        self.assertIn('source_commit=unknown', (out/'plan.txt').read_text())
+        self.assertEqual((out/'bundle/source-commit.txt').read_text().strip(), 'unknown dirty_entries=unknown')
+        # 真实 SSH 密码不进入模板；PS 每次随机生成。
+        self.assertNotIn('isolated-hotload-test', template)
+
+    def test_discovery_missing_source_tests_stop_before_any_command(self):
+        (self.repo/'internal/config/d_test.go').unlink()
+        result = self.run_script('--discovery', '--plan-only')
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(self.call_list(), [])
+
+    def test_discovery_full_flow_builds_extra_tests_and_gates_summary(self):
+        self.env['MOCK_DISCOVERY'] = '1'
+        output = self.root/'discovery-ok'
+        remote = self.root/'remote-discovery-ok'; remote.mkdir()
+        self.env['MOCK_REMOTE'] = str(remote)
+        result = self.run_script('--discovery', output=output)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('outcome=passed', (output/'result.txt').read_text())
+        sums = (output/'bundle/SHA256SUMS').read_text().splitlines()
+        self.assertEqual(len(sums), 9)
+        for name in ('scenario.json', 'isolated.discovery.template.yaml', 'serialgateway-hotload-core.test.exe',
+                     'serialgateway-hotload-config.test.exe', 'serialgateway-hotload-app.test.exe'):
+            self.assertTrue(any(line.endswith('  '+name) for line in sums), name)
+        pkgs = [args[-1] for kind, args in self.call_list() if kind == 'go']
+        self.assertEqual(pkgs, ['./cmd/serial-gateway/', './internal/http/', './internal/core/',
+                                './internal/config/', './cmd/serial-gateway/'])
+        runner_ps = [args for kind, args in self.call_list() if kind == 'runner' and '--ps5' in args]
+        self.assertEqual(len(runner_ps), 1)
+        for mode in ('nodiscoverycli', 'nodiscoverykey'):
+            with self.subTest(mode=mode):
+                out = self.root/('discovery-'+mode)
+                rem = self.root/('remote-'+mode); rem.mkdir(); self.env['MOCK_REMOTE'] = str(rem)
+                self.assertEqual(self.run_script('--discovery', mode=mode, output=out).returncode, 1)
+                self.assertNotIn('outcome=passed', (out/'result.txt').read_text())
+        # 默认流程不能接受带发现标记的 summary，也不能在 --discovery 时丢失发现门禁。
+        self.env['MOCK_DISCOVERY'] = '0'
+        out = self.root/'default-unexpected-discovery'
+        rem = self.root/'remote-default-unexpected'; rem.mkdir(); self.env['MOCK_REMOTE'] = str(rem)
+        self.assertEqual(self.run_script(mode='unexpecteddiscovery', output=out).returncode, 1)
+        out = self.root/'discovery-without-gates'
+        rem = self.root/'remote-discovery-without-gates'; rem.mkdir(); self.env['MOCK_REMOTE'] = str(rem)
+        self.assertEqual(self.run_script('--discovery', output=out).returncode, 1)
+
+    def test_powershell_static_discovery_contract(self):
+        code = (HERE/'office-hotload-test.ps1').read_bytes().decode('utf-8-sig')
+        # 原 20 项 HTTP 测试保持，发现新增 2 项单独登记。
+        legacy = code.split('$legacyHttp = @(')[1].split(')\n    $discoveryHttp')[0]
+        self.assertEqual(legacy.count("'Test"), 20)
+        for name in ('TestPutConfigRejectsDiscoveryChanges', 'TestReloadYAMLIgnoresDiscoverySettings'):
+            self.assertIn(name, code)
+            self.assertIn('func '+name+'(', (HERE.parents[3]/'internal/http/discovery_test.go').read_text())
+        for needle in ("'scenario.json'", "'isolated.discovery.template.yaml'", '-test.list',
+                       '测试列表与 expected 不完全一致', 'Compare-Object', "--- (FAIL|SKIP): ", 'RNGCryptoServiceProvider',
+                       'discovery_cli_verified', 'discovery_suppression_verified', 'discovery_restore_verified',
+                       "'/api/ports'", '$overrideBaud = 19200', "$finalConfig.ssh.auth.password = 'REDACTED'",
+                       '发现配置密码抹除失败', 'Diagnostics.Stopwatch', 'elapsed_ms=$elapsedMs', 'samples -ge 2', '随机密码泄漏到文件', 'AssertMappingState', '旧 smoke 网关仍在运行'):
+            self.assertIn(needle, code)
+        # 发现 smoke 不得认证 SSH、不得调用串口读写接口。
+        smoke = code.split('function RunDiscoverySmoke')[1].split('$TestDir = [IO.Path]::GetFullPath')[0]
+        for forbidden in ('/write', '/exec', '/tail', 'Open()', 'ssh.exe', 'Stop-Process'):
+            self.assertNotIn(forbidden, smoke)
+        self.assertNotIn('catch { }', code)
+        self.assertNotIn('ge ($cycles * [Math]::Max', code)
+        self.assertIn('ReadBanner', smoke)
+        self.assertIn('Method DELETE', smoke)
 
     def test_powershell_static_safety_contract_not_execution(self):
         raw = (HERE/'office-hotload-test.ps1').read_bytes()

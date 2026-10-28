@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/zisen123/serialgateway/internal/config"
+	"github.com/zisen123/serialgateway/internal/serial"
 	"github.com/zisen123/serialgateway/internal/ssh"
 	"github.com/zisen123/serialgateway/internal/tunnel"
 )
@@ -38,10 +39,20 @@ type Runtime struct {
 	pm      *PortManager
 	tm      *tunnel.Manager
 	stopped bool
+
+	// 与配置事务共用 mu；仅显式添加成功才能解除本次运行的手动删除抑制。
+	suppressed       map[string]bool
+	listPorts        func() ([]serial.PortInfo, error)
+	stopCh           chan struct{}
+	stopOnce         sync.Once
+	discoveryStarted bool // RunDiscovery 一次性生命周期，防止并发或取消后重复枚举。
 }
 
 func NewRuntime(cfg *config.Config, pm *PortManager, tm *tunnel.Manager) *Runtime {
-	return &Runtime{cfg: config.Clone(cfg), pm: pm, tm: tm}
+	return &Runtime{
+		cfg: config.Clone(cfg), pm: pm, tm: tm,
+		suppressed: make(map[string]bool), listPorts: serial.ListPorts, stopCh: make(chan struct{}),
+	}
 }
 
 func (rt *Runtime) Config() *config.Config {
@@ -80,7 +91,11 @@ func (rt *Runtime) Apply(add Additions) (*ReloadResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	return rt.apply(candidate)
+	result, err := rt.apply(candidate)
+	if err == nil {
+		rt.unsuppress(add.Ports)
+	}
+	return result, err
 }
 
 // ApplyConfig 保留 PUT 的全量 JSON 入口，但拒绝不能无损热更新的全局字段。
@@ -99,7 +114,18 @@ func (rt *Runtime) ApplyConfig(cfg *config.Config) (*ReloadResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	return rt.apply(candidate)
+	result, err := rt.apply(candidate)
+	if err == nil {
+		rt.unsuppress(cfg.Ports)
+	}
+	return result, err
+}
+
+// 调用者持有 rt.mu，失败的显式请求不得解除自动发现抑制。
+func (rt *Runtime) unsuppress(ports []config.PortConfig) {
+	for _, p := range ports {
+		delete(rt.suppressed, p.Device)
+	}
 }
 
 func clearResources(cfg *config.Config) {
@@ -207,11 +233,15 @@ func (rt *Runtime) merge(add Additions) (*config.Config, error) {
 	return candidate, nil
 }
 
+func validSerialDevice(device string) bool {
+	num, err := strconv.Atoi(strings.TrimPrefix(device, "COM"))
+	return err == nil && num > 0 && device == fmt.Sprintf("COM%d", num)
+}
+
 func validatePorts(cfg *config.Config) error {
 	seen := make(map[int]string)
 	for _, p := range cfg.Ports {
-		num, err := strconv.Atoi(strings.TrimPrefix(p.Device, "COM"))
-		if err != nil || num <= 0 || p.Device != fmt.Sprintf("COM%d", num) {
+		if !validSerialDevice(p.Device) {
 			return invalid("invalid serial device %q: expected COM followed by a positive integer", p.Device)
 		}
 		port := ssh.PortMapping(p.Device, cfg)
@@ -230,6 +260,12 @@ func validatePorts(cfg *config.Config) error {
 }
 
 func (rt *Runtime) apply(candidate *config.Config) (*ReloadResult, error) {
+	return rt.applyPorts(candidate, candidate.Ports)
+}
+
+// applyPorts 复用完整资源校验与提交，但只启动本事务指定的串口。
+// 自动发现每设备独立事务，不能重试其他配置串口并被其失败阻挡。
+func (rt *Runtime) applyPorts(candidate *config.Config, ports []config.PortConfig) (*ReloadResult, error) {
 	if rt.stopped {
 		return nil, fmt.Errorf("runtime is shutting down")
 	}
@@ -241,7 +277,7 @@ func (rt *Runtime) apply(candidate *config.Config) (*ReloadResult, error) {
 		return nil, invalid("invalid tunnels: %v", err)
 	}
 	added := make([]string, 0)
-	for _, p := range candidate.Ports {
+	for _, p := range ports {
 		if rt.pm.GetServer(p.Device) != nil {
 			continue
 		}
@@ -295,6 +331,7 @@ func (rt *Runtime) AddMapping(device string) (*ssh.SSHServer, error) {
 	rt.tm.Commit(plan)
 	rt.cfg = candidate
 	rt.pm.UpdateConfig(candidate)
+	delete(rt.suppressed, device)
 	return srv, nil
 }
 
@@ -318,6 +355,8 @@ func (rt *Runtime) RemoveMapping(device string) error {
 	if !found {
 		return fmt.Errorf("no mapping for %s: %w", device, ErrMappingNotFound)
 	}
+	// 先抑制再撤销转发：多个中转部分成功或停止出错时也不得被扫描复活。
+	rt.suppressed[device] = true
 	port := ssh.PortMapping(device, rt.cfg)
 	if err := rt.tm.RemoveSerialPort(device, port); err != nil {
 		return err
@@ -370,6 +409,8 @@ func (rt *Runtime) RemoveTunnel(name string) error {
 }
 
 func (rt *Runtime) Shutdown() {
+	// 不依赖调用者取消 context；枚举尚未返回也必须停止发现且丢弃结果。
+	rt.stopOnce.Do(func() { close(rt.stopCh) })
 	// 先取消网络任务，允许打断持有运行期事务锁、等待远端撤销应答的删除请求。
 	rt.tm.Stop()
 	rt.mu.Lock()

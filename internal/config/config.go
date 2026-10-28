@@ -22,6 +22,13 @@ type SerialDefaults struct {
 	ExecMaxDuration    time.Duration `yaml:"exec_max_duration" json:"exec_max_duration"`
 }
 
+// SerialDiscoveryConfig 自动发现只创建映射，不主动打开串口，也不移除拔出的设备。
+type SerialDiscoveryConfig struct {
+	Enabled      bool          `yaml:"enabled" json:"enabled"`
+	ScanInterval time.Duration `yaml:"scan_interval" json:"scan_interval"`
+	Exclude      []string      `yaml:"exclude" json:"exclude"`
+}
+
 type SSHAuth struct {
 	Type       string   `yaml:"type" json:"type"`
 	Password   string   `yaml:"password" json:"password"`
@@ -93,13 +100,14 @@ type LoggingConfig struct {
 }
 
 type Config struct {
-	Gateway          GatewayConfig       `yaml:"gateway" json:"gateway"`
-	SerialDefaults   SerialDefaults      `yaml:"serial_defaults" json:"serial_defaults"`
-	RingBuffer       RingBufferConfig    `yaml:"ring_buffer" json:"ring_buffer"`
-	SSH              SSHConfig           `yaml:"ssh" json:"ssh"`
-	Reconnect        ReconnectConfig     `yaml:"reconnect" json:"reconnect"`
-	ReverseTunnel    ReverseTunnelConfig `yaml:"reverse_tunnel" json:"reverse_tunnel"`
-	AdbReverseTunnel ReverseTunnelConfig `yaml:"adb_reverse_tunnel" json:"adb_reverse_tunnel"`
+	Gateway          GatewayConfig         `yaml:"gateway" json:"gateway"`
+	SerialDefaults   SerialDefaults        `yaml:"serial_defaults" json:"serial_defaults"`
+	SerialDiscovery  SerialDiscoveryConfig `yaml:"serial_discovery" json:"serial_discovery"`
+	RingBuffer       RingBufferConfig      `yaml:"ring_buffer" json:"ring_buffer"`
+	SSH              SSHConfig             `yaml:"ssh" json:"ssh"`
+	Reconnect        ReconnectConfig       `yaml:"reconnect" json:"reconnect"`
+	ReverseTunnel    ReverseTunnelConfig   `yaml:"reverse_tunnel" json:"reverse_tunnel"`
+	AdbReverseTunnel ReverseTunnelConfig   `yaml:"adb_reverse_tunnel" json:"adb_reverse_tunnel"`
 	// SerialSSHTunnel exposes every configured COM port's serial-SSH server on the
 	// remote host over one connection. Only the connection fields (host/port/user/
 	// password/private_key_file/bind_address) are used; the per-port remote/target/
@@ -165,6 +173,9 @@ func applyDefaults(cfg *Config) {
 	}
 	if cfg.SerialDefaults.ExecMaxDuration == 0 {
 		cfg.SerialDefaults.ExecMaxDuration = 30 * time.Second
+	}
+	if cfg.SerialDiscovery.ScanInterval <= 0 {
+		cfg.SerialDiscovery.ScanInterval = 5 * time.Second
 	}
 	if cfg.RingBuffer.MaxLines == 0 {
 		cfg.RingBuffer.MaxLines = 100000

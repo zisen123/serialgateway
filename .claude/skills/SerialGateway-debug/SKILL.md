@@ -22,7 +22,9 @@ Use this skill when working on SerialGateway features and you need to **debug, v
 4. **If the current gateway may already own the COM ports, disable serial entirely**:
    ```yaml
    ports: []
+   serial_discovery: {enabled: false}
    ```
+   自动发现专项隔离验收按 [[references/serial-discovery.md]]，只建立不同端口映射，不打开物理 COM。
 5. **Disable ADB test forwarding unless you are explicitly testing ADB**:
    ```yaml
    adb_reverse_tunnel:
@@ -33,6 +35,7 @@ Use this skill when working on SerialGateway features and you need to **debug, v
 ## API 热加载
 
 - [[references/api-hotload.md]] — 隔离验收 playbook、配置快照/回滚/有界停止；⚠️ `accepted` 不等于连接，采样一致不证明全过程零中断。
+- [[references/serial-discovery.md]] — 自动发现的 mock/办公机真实枚举验收，删除抑制与扫描停止竞态；只映射、不开 COM。
 - [[scripts/office-hotload-test.sh]] — 办公机测试 EXE 构建、上传核 hash、fixture/smoke 与本次 PID 清理；先 `--plan-only`，执行远端流程需明确授权。
 - [[../../../docs/validation/2026-10-22-api-hotload-office/README.md]] @ 工作区 `serialgateway` — Windows 重复 3 次验收及参数/退出码取证，未测真实 COM。
 

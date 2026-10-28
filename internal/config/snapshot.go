@@ -6,5 +6,6 @@ func Clone(cfg *Config) *Config {
 	copy.Ports = append([]PortConfig(nil), cfg.Ports...)
 	copy.ReverseTunnels = append([]ReverseTunnelConfig(nil), cfg.ReverseTunnels...)
 	copy.SSH.Auth.PublicKeys = append([]string(nil), cfg.SSH.Auth.PublicKeys...)
+	copy.SerialDiscovery.Exclude = append([]string(nil), cfg.SerialDiscovery.Exclude...)
 	return &copy
 }

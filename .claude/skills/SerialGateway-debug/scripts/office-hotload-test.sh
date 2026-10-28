@@ -4,9 +4,11 @@ set -euo pipefail
 
 usage() {
   printf '%s\n' '用法: office-hotload-test.sh [--repo DIR] [--go FILE] [--runner FILE]' \
-    '       [--ssh ALIAS] --output NEW_DIR [--count 1..100] [--plan-only]' \
+    '       [--ssh ALIAS] --output NEW_DIR [--count 1..100] [--discovery] [--plan-only]' \
     '默认本仓库、/home/yicong.wu/go/bin/go、已有 office-run.sh、office-pc、count=3。' \
+    '--discovery 追加 core/config/app Windows 测试及真实 CLI serial_discovery 隔离 smoke；默认流程不变。' \
     '--plan-only 仅准备本地文件，不构建、不调用 runner/SCP/SSH。' \
+    'plan.txt 记录 source_commit 与未提交条目数（dirty 如实标记，不据此改动工作区）。' \
     '输出目录必须全新；result.txt、*.full.rc 和下载的 summary.json 保留状态/完整退出码。' \
     '不重启生产实例、不清理远端占用进程；本地及远端证据均保留。'
 }
@@ -18,6 +20,7 @@ HOST=office-pc
 OUTPUT=
 COUNT=3
 PLAN=false
+DISCOVERY=false
 while (($#)); do
   case "$1" in
     --repo|--go|--runner|--ssh|--output|--count)
@@ -28,6 +31,7 @@ while (($#)); do
       esac
       shift 2 ;;
     --plan-only) PLAN=true; shift ;;
+    --discovery) DISCOVERY=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
   esac
@@ -50,8 +54,8 @@ OUTCOME=failed
 finish() {
   local rc=$?
   trap - EXIT
-  printf 'outcome=%s\nstage=%s\nexit_code=%s\nssh_alias=%s\nremote_directory=%s\ncount=%s\n' \
-    "$OUTCOME" "$STAGE" "$rc" "$HOST" "$REMOTE_DIR" "$COUNT" >"$OUTPUT/result.txt"
+  printf 'outcome=%s\nstage=%s\nexit_code=%s\nssh_alias=%s\nremote_directory=%s\ncount=%s\ndiscovery=%s\n' \
+    "$OUTCOME" "$STAGE" "$rc" "$HOST" "$REMOTE_DIR" "$COUNT" "$DISCOVERY" >"$OUTPUT/result.txt"
   printf '证据目录: %s\n远端保留位置: %s\n结果: %s (exit %s)\n' "$OUTPUT" "$REMOTE_DIR" "$OUTCOME" "$rc" >&2
   exit "$rc"
 }
@@ -60,12 +64,62 @@ cp -- "$HERE/office-hotload-test.ps1" "$OUTPUT/bundle/office-hotload-test.ps1"
 printf '%s\n' \
   'gateway: {http_port: 0}' \
   'ssh:' '  base_port: 2200' '  auth: {type: password, password: isolated-hotload-test}' \
+  'serial_discovery: {enabled: false}' \
   'reverse_tunnel: {host: ""}' 'adb_reverse_tunnel: {host: ""}' 'serial_ssh_tunnel: {host: ""}' \
   'reverse_tunnels: []' 'ports: []' \
   'file_recording: {output_dir: ./serial_logs}' \
   'logging: {output: file, file_path: ./evidence/isolated-gateway.log}' \
   >"$OUTPUT/bundle/isolated.template.yaml"
-printf 'repo=%s\ngo=%s\nrunner=%s\nssh_alias=%s\ncount=%s\n' "$REPO" "$GO" "$RUNNER" "$HOST" "$COUNT" >"$OUTPUT/plan.txt"
+# 记录被测源码身份：非 git 或无提交时写 unknown；未提交改动只记录条数并如实标记 dirty，不改动工作区。
+SRC_COMMIT=$(git -C "$REPO" rev-parse HEAD 2>/dev/null || printf unknown)
+SRC_DIRTY=unknown
+if [[ $SRC_COMMIT != unknown ]]; then SRC_DIRTY=$(git -C "$REPO" status --porcelain 2>/dev/null | wc -l | tr -d ' '); fi
+# 随 bundle 上传但不进入 manifest（只作溯源，不参与门禁）。
+printf '%s dirty_entries=%s\n' "$SRC_COMMIT" "$SRC_DIRTY" >"$OUTPUT/bundle/source-commit.txt"
+printf 'repo=%s\ngo=%s\nrunner=%s\nssh_alias=%s\ncount=%s\ndiscovery=%s\nsource_commit=%s\nsource_dirty_entries=%s\n' \
+  "$REPO" "$GO" "$RUNNER" "$HOST" "$COUNT" "$DISCOVERY" "$SRC_COMMIT" "$SRC_DIRTY" >"$OUTPUT/plan.txt"
+# 发现模板：真实 COM 只做 SSH 映射；全部隧道禁用、ports 为空；密码由 PS 每次随机生成。
+# 路径相对 PS 创建的 discovery 子目录，host_key/日志/录制器与旧网关和生产完全隔离。
+declare -a SUITE_NAMES=(core config app)
+declare -A SUITE_EXE=([core]=serialgateway-hotload-core.test.exe [config]=serialgateway-hotload-config.test.exe [app]=serialgateway-hotload-app.test.exe)
+declare -A SUITE_PKG=([core]=./internal/core/ [config]=./internal/config/ [app]=./cmd/serial-gateway/)
+declare -A SUITE_RUN=([core]='^TestDiscovery' [config]='^TestSerialDiscovery' [app]='^Test(Application|WindowsService)')
+# 从同一提交的源码提取 expected 顶层测试名；Windows 测试程序的 -test.list 必须与它完全一致。
+suite_tests() {
+  local pkg=$1 regex=$2
+  (cd -- "$REPO/$pkg" && grep -hEo '^func Test[A-Za-z0-9_]*\(t \*testing\.T\)' ./*_test.go | sed -E 's/^func (Test[A-Za-z0-9_]*)\(.*/\1/' | grep -E -- "$regex" | sort -u)
+}
+if $DISCOVERY; then
+  printf '%s\n' \
+    'gateway: {http_port: __HTTP_PORT__}' \
+    'ssh:' '  base_port: __BASE_PORT__' '  auth: {type: password, password: "__PASSWORD__"}' \
+    'serial_discovery: {enabled: true, scan_interval: __INTERVAL__, exclude: ["__EXCLUDE__"]}' \
+    'reverse_tunnel: {host: ""}' 'adb_reverse_tunnel: {host: ""}' 'serial_ssh_tunnel: {host: ""}' \
+    'reverse_tunnels: []' 'ports: []' \
+    'file_recording: {output_dir: ./serial_logs}' \
+    'logging: {output: file, file_path: ../evidence/discovery-gateway.log}' \
+    >"$OUTPUT/bundle/isolated.discovery.template.yaml"
+  command -v python3 >/dev/null
+  for name in "${SUITE_NAMES[@]}"; do
+    mapfile -t "TESTS_$name" < <(suite_tests "${SUITE_PKG[$name]}" "${SUITE_RUN[$name]}")
+    declare -n _arr="TESTS_$name"
+    ((${#_arr[@]} > 0)) || { printf '源码中没有匹配 %s 的测试: %s\n' "${SUITE_RUN[$name]}" "$name" >&2; exit 2; }
+    unset -n _arr
+  done
+  python3 -I - "$OUTPUT/bundle/scenario.json" \
+    core "${SUITE_EXE[core]}" "${SUITE_RUN[core]}" "${TESTS_core[*]}" \
+    config "${SUITE_EXE[config]}" "${SUITE_RUN[config]}" "${TESTS_config[*]}" \
+    app "${SUITE_EXE[app]}" "${SUITE_RUN[app]}" "${TESTS_app[*]}" <<'PY'
+import json, sys
+out, rest = sys.argv[1], sys.argv[2:]
+suites = [dict(name=rest[i], exe=rest[i+1], run=rest[i+2], expected=rest[i+3].split())
+          for i in range(0, len(rest), 4)]
+scenario = dict(suites=suites, discovery_interval='1s', discovery_interval_ms=1000, suppression_cycles=2,
+                base_port_candidates=[42000, 43000, 44000, 45000, 46000, 47000])
+with open(out, 'w', encoding='utf-8') as f:
+    json.dump(scenario, f, ensure_ascii=False, indent=2); f.write('\n')
+PY
+fi
 if $PLAN; then OUTCOME=planned; STAGE=plan-only; exit 0; fi
 command -v scp >/dev/null
 command -v python3 >/dev/null
@@ -75,8 +129,16 @@ STAGE=build-gateway
 STAGE=build-http-tests
 (cd -- "$REPO" && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 "$GO" test -c -o "$OUTPUT/bundle/serialgateway-hotload-http.test.exe" ./internal/http/) \
   >"$OUTPUT/build-http.stdout.log" 2>"$OUTPUT/build-http.stderr.log"
-(cd -- "$OUTPUT/bundle" && sha256sum -- office-hotload-test.ps1 isolated.template.yaml \
-  serial-gateway-hotload-test.exe serialgateway-hotload-http.test.exe) >"$OUTPUT/bundle/SHA256SUMS"
+MANIFEST=(office-hotload-test.ps1 isolated.template.yaml serial-gateway-hotload-test.exe serialgateway-hotload-http.test.exe)
+if $DISCOVERY; then
+  STAGE=build-discovery-tests
+  for name in "${SUITE_NAMES[@]}"; do
+    (cd -- "$REPO" && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 "$GO" test -c -o "$OUTPUT/bundle/${SUITE_EXE[$name]}" "${SUITE_PKG[$name]}") \
+      >"$OUTPUT/build-$name.stdout.log" 2>"$OUTPUT/build-$name.stderr.log"
+  done
+  MANIFEST+=(scenario.json isolated.discovery.template.yaml "${SUITE_EXE[core]}" "${SUITE_EXE[config]}" "${SUITE_EXE[app]}")
+fi
+(cd -- "$OUTPUT/bundle" && sha256sum -- "${MANIFEST[@]}") >"$OUTPUT/bundle/SHA256SUMS"
 STAGE=remote-setup
 # 远端命令全部复用已有 runner；SCP 只传输本次产物。
 SETUP='d=$(mktemp -d "$HOME/AppData/Local/Temp/serialgateway-hotload.XXXXXXXX") || exit; printf "HOTLOAD_DIR=%s\n" "$(cygpath -m "$d")"'
@@ -117,7 +179,7 @@ scp -q -o BatchMode=yes -r "$HOST:$REMOTE_DIR/evidence" "$OUTPUT/download/" \
 printf '%s\n' "$download_rc" >"$OUTPUT/download.transport.rc"
 STAGE=verify-result
 verify_rc=0
-python3 -I - "$OUTPUT/download/evidence/summary.json" "$COUNT" >"$OUTPUT/verify.stdout.log" 2>"$OUTPUT/verify.stderr.log" <<'PY' || verify_rc=$?
+python3 -I - "$OUTPUT/download/evidence/summary.json" "$COUNT" "$DISCOVERY" >"$OUTPUT/verify.stdout.log" 2>"$OUTPUT/verify.stderr.log" <<'PY' || verify_rc=$?
 import json, sys
 with open(sys.argv[1], encoding='utf-8-sig') as f:
     result = json.load(f)
@@ -125,6 +187,14 @@ required = ('success', 'hashes_verified', 'fixture_coverage_verified', 'smoke_ve
             'original_processes_preserved', 'original_listeners_preserved', 'test_processes_stopped')
 if not all(result.get(key) is True for key in required):
     raise SystemExit('Windows 验收失败或不完整；请核对 summary 和日志')
+discovery = sys.argv[3] == 'true'
+if discovery:
+    keys = ('discovery', 'discovery_fixture_verified', 'discovery_cli_verified',
+            'discovery_suppression_verified', 'discovery_restore_verified')
+    if not all(result.get(key) is True for key in keys):
+        raise SystemExit('发现验收失败或不完整；请核对 summary 和日志')
+elif result.get('discovery', False) is not False:
+    raise SystemExit('默认流程 summary 不应含发现场景')
 if result.get('exit_code') != '0' or result.get('fixture_exit_code') != '0' or result.get('count') != int(sys.argv[2]):
     raise SystemExit('完整退出码/执行次数不能确认成功')
 print('已核验 Windows 终态结果（不只依赖 PASS 文本）')

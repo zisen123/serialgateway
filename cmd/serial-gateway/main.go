@@ -44,6 +44,13 @@ func runConsole(run func(context.Context, func()) error) error {
 
 // CLI 与 SCM 共用启动、就绪和取消链路；HTTP 必须实际绑定后才报告就绪。
 func runApplication(ctx context.Context, ready func(), path string, httpPort int) error {
+	return runApplicationWithDiscovery(ctx, ready, path, httpPort, func(ctx context.Context, runtime *core.Runtime) {
+		runtime.RunDiscovery(ctx)
+	})
+}
+
+// 与发现循环解耦以便启动生命周期测试不枚举或打开真实 COM。
+func runApplicationWithDiscovery(ctx context.Context, ready func(), path string, httpPort int, discover func(context.Context, *core.Runtime)) error {
 	path, err := filepath.Abs(path)
 	if err != nil {
 		return err
@@ -68,13 +75,26 @@ func runApplication(ctx context.Context, ready func(), path string, httpPort int
 	defer listener.Close()
 	pm := core.NewPortManager(cfg, logger)
 	runtime := core.NewRuntime(cfg, pm, tunnel.NewManager(logger))
-	defer runtime.Shutdown()
+	discoveryCtx, cancelDiscovery := context.WithCancel(ctx)
+	var discoveryDone chan struct{}
+	defer func() {
+		cancelDiscovery()
+		runtime.Shutdown()
+		if discoveryDone != nil {
+			<-discoveryDone
+		}
+	}()
 	if err := pm.AutoStart(); err != nil {
 		logger.Warn("auto-start had warnings", "error", err)
 	}
 	if err := runtime.StartTunnels(); err != nil {
 		return fmt.Errorf("tunnel configuration: %w", err)
 	}
+	discoveryDone = make(chan struct{})
+	go func() {
+		defer close(discoveryDone)
+		discover(discoveryCtx, runtime)
+	}()
 	gw := sgwhttp.NewGatewayWithRuntime(runtime, pm, path, logger)
 	server := &http.Server{
 		Handler:     gw.Handler(),
