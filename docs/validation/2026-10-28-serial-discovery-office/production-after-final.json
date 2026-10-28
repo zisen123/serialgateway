@@ -1,0 +1,295 @@
+{
+    "config_hash":  "359C63812AC310BA23AC1CEA72E7223E7BE1B79AAF3652082448B0B697799FCC",
+    "mappings":  [
+                     {
+                         "baudrate":  115200,
+                         "connected":  false,
+                         "connections":  0,
+                         "serial_port":  "COM15",
+                         "ssh_port":  2215,
+                         "status":  "active"
+                     },
+                     {
+                         "baudrate":  115200,
+                         "connected":  false,
+                         "connections":  0,
+                         "serial_port":  "COM21",
+                         "ssh_port":  2221,
+                         "status":  "active"
+                     },
+                     {
+                         "baudrate":  115200,
+                         "connected":  true,
+                         "connections":  0,
+                         "serial_port":  "COM25",
+                         "ssh_port":  2225,
+                         "status":  "active"
+                     },
+                     {
+                         "baudrate":  115200,
+                         "connected":  true,
+                         "connections":  0,
+                         "serial_port":  "COM3",
+                         "ssh_port":  2203,
+                         "status":  "active"
+                     },
+                     {
+                         "baudrate":  115200,
+                         "connected":  false,
+                         "connections":  0,
+                         "serial_port":  "COM34",
+                         "ssh_port":  2234,
+                         "status":  "active"
+                     },
+                     {
+                         "baudrate":  115200,
+                         "connected":  false,
+                         "connections":  0,
+                         "serial_port":  "COM38",
+                         "ssh_port":  2238,
+                         "status":  "active"
+                     },
+                     {
+                         "baudrate":  115200,
+                         "connected":  true,
+                         "connections":  0,
+                         "serial_port":  "COM46",
+                         "ssh_port":  2246,
+                         "status":  "active"
+                     },
+                     {
+                         "baudrate":  115200,
+                         "connected":  true,
+                         "connections":  0,
+                         "serial_port":  "COM47",
+                         "ssh_port":  2247,
+                         "status":  "active"
+                     }
+                 ],
+    "process":  {
+                    "created":  "2026-10-25T13:14:51.5445690+08:00",
+                    "pid":  27296,
+                    "exe":  "C:\\Users\\yicong.wu\\Documents\\SerialGateway\\serial-gateway.exe",
+                    "session":  0,
+                    "command":  "C:\\Users\\yicong.wu\\Documents\\SerialGateway\\serial-gateway.exe --config C:\\Users\\yicong.wu\\Documents\\SerialGateway\\serial-gateway.yaml"
+                },
+    "listeners":  [
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2203,
+                          "OwningProcess":  27296
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2215,
+                          "OwningProcess":  27296
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2221,
+                          "OwningProcess":  27296
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2225,
+                          "OwningProcess":  27296
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2234,
+                          "OwningProcess":  27296
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2238,
+                          "OwningProcess":  27296
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2246,
+                          "OwningProcess":  27296
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2247,
+                          "OwningProcess":  27296
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  18080,
+                          "OwningProcess":  27296
+                      },
+                      {
+                          "LocalAddress":  "127.0.0.1",
+                          "LocalPort":  19825,
+                          "OwningProcess":  27296
+                      }
+                  ],
+    "host_key_hash":  "909E83F9F1F1D201211A4445F483BFE0BB1665B842FABB575FE95840F98B5B21",
+    "exe_hash":  "893E6C83B12B2EFFF157D72E33AD621109AC37D5778139CE91477D6B222A8CD4",
+    "service":  {
+                    "account":  "LocalSystem",
+                    "name":  "SerialGateway",
+                    "pid":  27296,
+                    "command":  "C:\\Users\\yicong.wu\\Documents\\SerialGateway\\serial-gateway.exe --config C:\\Users\\yicong.wu\\Documents\\SerialGateway\\serial-gateway.yaml",
+                    "start":  "Auto",
+                    "state":  "Running"
+                },
+    "sampled":  "2026-10-28T17:44:00.1293870+08:00",
+    "tunnels":  [
+                    {
+                        "name":  "adb_reverse_tunnel",
+                        "kind":  "tcp",
+                        "host":  "10.80.38.24",
+                        "port":  22,
+                        "bind_address":  "127.0.0.1",
+                        "local_port":  5037,
+                        "state":  "accepted",
+                        "forwards":  [
+                                         {
+                                             "remote_port":  15037,
+                                             "target_host":  "127.0.0.1",
+                                             "target_port":  5037
+                                         }
+                                     ]
+                    },
+                    {
+                        "name":  "board-ssh",
+                        "kind":  "tcp",
+                        "host":  "10.80.38.24",
+                        "port":  22,
+                        "bind_address":  "0.0.0.0",
+                        "local_port":  22,
+                        "state":  "accepted",
+                        "forwards":  [
+                                         {
+                                             "remote_port":  10022,
+                                             "target_host":  "192.168.1.10",
+                                             "target_port":  22
+                                         }
+                                     ]
+                    },
+                    {
+                        "name":  "host-192.168.1.6-ssh",
+                        "kind":  "tcp",
+                        "host":  "10.80.38.24",
+                        "port":  22,
+                        "bind_address":  "127.0.0.1",
+                        "local_port":  22,
+                        "state":  "accepted",
+                        "forwards":  [
+                                         {
+                                             "remote_port":  10006,
+                                             "target_host":  "127.0.0.1",
+                                             "target_port":  22
+                                         }
+                                     ]
+                    },
+                    {
+                        "name":  "host-192.168.42.1-ssh",
+                        "kind":  "tcp",
+                        "host":  "10.80.38.24",
+                        "port":  22,
+                        "bind_address":  "127.0.0.1",
+                        "local_port":  22,
+                        "state":  "accepted",
+                        "forwards":  [
+                                         {
+                                             "remote_port":  10001,
+                                             "target_host":  "192.168.42.1",
+                                             "target_port":  22
+                                         }
+                                     ]
+                    },
+                    {
+                        "name":  "opencli-19825",
+                        "kind":  "local_forward",
+                        "host":  "10.80.38.24",
+                        "port":  22,
+                        "bind_address":  "127.0.0.1",
+                        "local_port":  19825,
+                        "state":  "accepted",
+                        "forwards":  [
+                                         {
+                                             "remote_port":  19825,
+                                             "target_host":  "127.0.0.1",
+                                             "target_port":  19825
+                                         }
+                                     ]
+                    },
+                    {
+                        "name":  "reverse_tunnel",
+                        "kind":  "tcp",
+                        "host":  "10.80.38.24",
+                        "port":  22,
+                        "bind_address":  "127.0.0.1",
+                        "local_port":  18080,
+                        "state":  "accepted",
+                        "forwards":  [
+                                         {
+                                             "remote_port":  18080,
+                                             "target_host":  "127.0.0.1",
+                                             "target_port":  18080
+                                         }
+                                     ]
+                    },
+                    {
+                        "name":  "serial_ssh_tunnel",
+                        "kind":  "serial_ssh",
+                        "host":  "10.80.38.24",
+                        "port":  22,
+                        "bind_address":  "0.0.0.0",
+                        "state":  "accepted",
+                        "forwards":  [
+                                         {
+                                             "label":  "COM25",
+                                             "remote_port":  2225,
+                                             "target_host":  "127.0.0.1",
+                                             "target_port":  2225
+                                         },
+                                         {
+                                             "label":  "COM21",
+                                             "remote_port":  2221,
+                                             "target_host":  "127.0.0.1",
+                                             "target_port":  2221
+                                         },
+                                         {
+                                             "label":  "COM15",
+                                             "remote_port":  2215,
+                                             "target_host":  "127.0.0.1",
+                                             "target_port":  2215
+                                         },
+                                         {
+                                             "label":  "COM34",
+                                             "remote_port":  2234,
+                                             "target_host":  "127.0.0.1",
+                                             "target_port":  2234
+                                         },
+                                         {
+                                             "label":  "COM38",
+                                             "remote_port":  2238,
+                                             "target_host":  "127.0.0.1",
+                                             "target_port":  2238
+                                         },
+                                         {
+                                             "label":  "COM3",
+                                             "remote_port":  2203,
+                                             "target_host":  "127.0.0.1",
+                                             "target_port":  2203
+                                         },
+                                         {
+                                             "label":  "COM46",
+                                             "remote_port":  2246,
+                                             "target_host":  "127.0.0.1",
+                                             "target_port":  2246
+                                         },
+                                         {
+                                             "label":  "COM47",
+                                             "remote_port":  2247,
+                                             "target_host":  "127.0.0.1",
+                                             "target_port":  2247
+                                         }
+                                     ]
+                    }
+                ]
+}

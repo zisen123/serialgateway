@@ -1,0 +1,29 @@
+{
+  "instance": {
+    "base_port": 44000,
+    "interval": "1s",
+    "http_port": 30471,
+    "excluded": "COM3",
+    "process": {
+      "executable_path": "C:\\Users\\yicong.wu\\AppData\\Local\\Temp\\serialgateway-hotload.mkz2NI5R\\serial-gateway-hotload-test.exe",
+      "creation_time": "2026-10-28T09:29:03.4969810Z",
+      "process_id": 19620
+    }
+  },
+  "error": "操作超时。",
+  "http": null,
+  "listeners": [
+    {
+      "LocalAddress": "::",
+      "LocalPort": 30471,
+      "OwningProcess": 19620
+    }
+  ],
+  "process": [
+    {
+      "ProcessId": 19620,
+      "CreationDate": "/Date(1793179743496)/",
+      "ExecutablePath": "C:\\Users\\yicong.wu\\AppData\\Local\\Temp\\serialgateway-hotload.mkz2NI5R\\serial-gateway-hotload-test.exe"
+    }
+  ]
+}

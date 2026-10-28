@@ -37,4 +37,8 @@ bash .claude/skills/SerialGateway-debug/scripts/office-hotload-test.sh \
 
 先加 `--plan-only` 核计划。`--discovery` 在原热加载/删除验收之外交叉编译 core/config/log/application 测试程序；expected 名单由源码生成，与 Windows `-test.list` 集合及每项 PASS 次数逐一核对，禁止跳过。默认流程仍关闭发现。真实 CLI 阶段取独立 SSH base，测试大小写不敏感排除、跨周期 DELETE 抑制和显式恢复；生产 HTTP/hash/服务器远端对照仍须另做只读取证。
 
-实机结果以案卷为准；脚本落盘或离线 fake 合同通过不代表 Windows 已验收。
+## 2026-10-28 实机结果
+
+`4212689` 干净源码构建的 Windows 测试版在独立 Temp 完整验收：57项各3次（171次PASS），发现COM25/46/47、排除COM3、DELETE抑制跨5385ms、显式恢复19200且默认不覆盖、全部测试映射connected=false、YAML未写、测试进程全退出。正式PID27296、八映射、原隧道/监听及EXE/YAML/host key hash前后保持，未正式部署。
+
+案卷：[[../../../../docs/validation/2026-10-28-serial-discovery-office/README.md]]；同时保留首轮端口预检失败和第二轮真实CLI阻塞证据，不只归档最终PASS。实机范围不含真实COM打开/读写、真实拔插和整机重启。

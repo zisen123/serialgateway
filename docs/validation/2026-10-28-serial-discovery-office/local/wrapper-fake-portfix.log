@@ -1,0 +1,15 @@
+test_count_boundaries_alias_and_paths (__main__.OfflineContract) ... ok
+test_discovery_full_flow_builds_extra_tests_and_gates_summary (__main__.OfflineContract) ... ok
+test_discovery_missing_source_tests_stop_before_any_command (__main__.OfflineContract) ... ok
+test_discovery_plan_adds_scenario_without_changing_default (__main__.OfflineContract) ... ok
+test_failures_preserve_logs_and_never_report_success (__main__.OfflineContract) ... ok
+test_parameter_validation_no_side_effects (__main__.OfflineContract) ... ok
+test_plan_only_no_commands_and_refuses_repeat (__main__.OfflineContract) ... ok
+test_powershell_static_discovery_contract (__main__.OfflineContract) ... ok
+test_powershell_static_safety_contract_not_execution (__main__.OfflineContract) ... ok
+test_refuses_existing_directory_file_and_symlink (__main__.OfflineContract) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 5.443s
+
+OK

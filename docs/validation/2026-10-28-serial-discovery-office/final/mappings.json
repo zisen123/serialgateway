@@ -1,0 +1,18 @@
+﻿[
+    {
+        "baudrate":  57600,
+        "connected":  false,
+        "connections":  0,
+        "serial_port":  "COM32598",
+        "ssh_port":  34798,
+        "status":  "active"
+    },
+    {
+        "baudrate":  9600,
+        "connected":  false,
+        "connections":  0,
+        "serial_port":  "COM32597",
+        "ssh_port":  34797,
+        "status":  "active"
+    }
+]

@@ -1,0 +1,29 @@
+﻿{
+    "fixture_completed":  true,
+    "fixture_coverage_verified":  true,
+    "smoke_verified":  false,
+    "discovery_restore_verified":  false,
+    "discovery_cli_verified":  false,
+    "exit_code":  "1",
+    "success":  false,
+    "discovery_suppression_verified":  false,
+    "hashes_verified":  true,
+    "results":  [
+                    "Windows hotload/PUT/隧道删除/串口删除 + 本地 SSH 转发 E2E，次数=3",
+                    "Windows core 套件 19 项，次数=3",
+                    "Windows config 套件 3 项，次数=3",
+                    "Windows app 套件 10 项，次数=3"
+                ],
+    "discovery_info":  {
+
+                       },
+    "directory":  "C:\\Users\\yicong.wu\\AppData\\Local\\Temp\\serialgateway-hotload.3i1PSoX7",
+    "test_processes_stopped":  true,
+    "fixture_exit_code":  "0",
+    "original_processes_preserved":  true,
+    "original_listeners_preserved":  true,
+    "failure":  "随机端口不足以映射高 COM 编号",
+    "discovery_fixture_verified":  true,
+    "count":  3,
+    "discovery":  true
+}

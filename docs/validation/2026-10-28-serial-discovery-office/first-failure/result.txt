@@ -1,0 +1,7 @@
+outcome=remote-result-retained-transport-failed
+stage=verify-result
+exit_code=1
+ssh_alias=office-pc
+remote_directory=C:/Users/yicong.wu/AppData/Local/Temp/serialgateway-hotload.3i1PSoX7
+count=3
+discovery=true

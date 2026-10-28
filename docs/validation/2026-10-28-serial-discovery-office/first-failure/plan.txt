@@ -1,0 +1,8 @@
+repo=/tmp/sg-discovery-source-04d0f1d
+go=/home/yicong.wu/go/bin/go
+runner=/home/yicong.wu/.claude/skills/serialgateway/scripts/office-run.sh
+ssh_alias=office-pc
+count=3
+discovery=true
+source_commit=04d0f1db211485746188172f73707fdaa2dd20ca
+source_dirty_entries=0

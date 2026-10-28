@@ -1,0 +1,13 @@
+ok  	github.com/zisen123/serialgateway/cmd/serial-gateway	(cached)
+?   	github.com/zisen123/serialgateway/cmd/tunnel-ports	[no test files]
+ok  	github.com/zisen123/serialgateway/internal/config	(cached)
+ok  	github.com/zisen123/serialgateway/internal/core	(cached)
+ok  	github.com/zisen123/serialgateway/internal/http	(cached)
+?   	github.com/zisen123/serialgateway/internal/log	[no test files]
+ok  	github.com/zisen123/serialgateway/internal/notify	(cached)
+ok  	github.com/zisen123/serialgateway/internal/recorder	(cached)
+ok  	github.com/zisen123/serialgateway/internal/serial	(cached)
+ok  	github.com/zisen123/serialgateway/internal/ssh	(cached)
+ok  	github.com/zisen123/serialgateway/internal/tunnel	(cached)
+ok  	github.com/zisen123/serialgateway/tests	(cached)
+ok  	github.com/zisen123/serialgateway/tests/vserial	(cached)

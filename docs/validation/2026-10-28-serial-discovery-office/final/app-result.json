@@ -1,0 +1,15 @@
+﻿{
+    "exit_code":  "0",
+    "tests":  [
+                  "TestApplicationBindFailureDoesNotReportReady",
+                  "TestApplicationDiscoveryLifecycle",
+                  "TestApplicationReadyAndCancellation",
+                  "TestWindowsServiceBlockedStatusStillCancels",
+                  "TestWindowsServiceClosedControlChannel",
+                  "TestWindowsServiceReadyStopAndShutdown",
+                  "TestWindowsServiceStartupFailure",
+                  "TestWindowsServiceStopBeforeReady",
+                  "TestWindowsServiceStopResult",
+                  "TestWindowsServiceUnexpectedExit"
+              ]
+}

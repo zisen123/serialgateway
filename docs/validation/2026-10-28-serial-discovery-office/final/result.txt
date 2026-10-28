@@ -1,0 +1,7 @@
+outcome=passed
+stage=complete
+exit_code=0
+ssh_alias=office-pc
+remote_directory=C:/Users/yicong.wu/AppData/Local/Temp/serialgateway-hotload.q7zW39cV
+count=3
+discovery=true

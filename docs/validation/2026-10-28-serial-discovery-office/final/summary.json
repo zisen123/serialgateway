@@ -1,0 +1,46 @@
+﻿{
+    "fixture_completed":  true,
+    "fixture_coverage_verified":  true,
+    "smoke_verified":  true,
+    "discovery_restore_verified":  true,
+    "discovery_cli_verified":  true,
+    "exit_code":  "0",
+    "success":  true,
+    "discovery_suppression_verified":  true,
+    "hashes_verified":  true,
+    "results":  [
+                    "Windows hotload/PUT/隧道删除/串口删除 + 本地 SSH 转发 E2E，次数=3",
+                    "Windows core 套件 19 项，次数=3",
+                    "Windows config 套件 3 项，次数=3",
+                    "Windows log 套件 3 项，次数=3",
+                    "Windows app 套件 10 项，次数=3",
+                    "独立网关JSON/YAML新增、幂等、串口删除/端口释放/重添、保留其他映射且未打开COM",
+                    "真实CLI serial_discovery：真实COM仅SSH映射/banner、排除、DELETE跨周期抑制、显式恢复，未打开COM"
+                ],
+    "discovery_info":  {
+                           "excluded":  "COM3",
+                           "process":  {
+                                           "executable_path":  "C:\\Users\\yicong.wu\\AppData\\Local\\Temp\\serialgateway-hotload.q7zW39cV\\serial-gateway-hotload-test.exe",
+                                           "creation_time":  "2026-10-28T09:43:05.1711670Z",
+                                           "process_id":  42496
+                                       },
+                           "host_key_sha256":  "3ED99F6644625D2020DD256FE8541C3D706B0D95A62343363F38510FFA667636",
+                           "interval":  "1s",
+                           "http_port":  34799,
+                           "mapped":  [
+                                          "COM25",
+                                          "COM46",
+                                          "COM47"
+                                      ],
+                           "base_port":  44000
+                       },
+    "directory":  "C:\\Users\\yicong.wu\\AppData\\Local\\Temp\\serialgateway-hotload.q7zW39cV",
+    "test_processes_stopped":  true,
+    "fixture_exit_code":  "0",
+    "original_processes_preserved":  true,
+    "original_listeners_preserved":  true,
+    "failure":  null,
+    "discovery_fixture_verified":  true,
+    "count":  3,
+    "discovery":  true
+}

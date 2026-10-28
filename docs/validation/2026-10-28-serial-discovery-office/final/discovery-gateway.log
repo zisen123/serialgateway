@@ -1,0 +1,21 @@
+17:43:05.218 INFO  SerialGateway started config=C:\Users\yicong.wu\AppData\Local\Temp\serialgateway-hotload.q7zW39cV\discovery\discovery.yaml http_port=34799 ssh_base_port=44000
+17:43:05.233 INFO  generated new host key device=COM46 path=host_key
+17:43:05.234 INFO  file recorder started device=COM46 dir=./serial_logs
+17:43:05.234 INFO  started mapping device=COM46 ssh_port=44046
+17:43:05.234 INFO  SSH server listening device=COM46 port=44046
+17:43:05.234 INFO  loaded host key device=COM25 path=host_key
+17:43:05.235 INFO  file recorder started device=COM25 dir=./serial_logs
+17:43:05.235 INFO  started mapping device=COM25 ssh_port=44025
+17:43:05.235 INFO  SSH server listening device=COM25 port=44025
+17:43:05.241 INFO  loaded host key device=COM47 path=host_key
+17:43:05.241 INFO  file recorder started device=COM47 dir=./serial_logs
+17:43:05.241 INFO  started mapping device=COM47 ssh_port=44047
+17:43:05.241 INFO  SSH server listening device=COM47 port=44047
+17:43:18.522 INFO  loaded host key device=COM25 path=host_key
+17:43:18.523 INFO  file recorder started device=COM25 dir=./serial_logs
+17:43:18.523 INFO  started mapping device=COM25 ssh_port=44025
+17:43:18.523 INFO  SSH server listening device=COM25 port=44025
+17:43:22.714 INFO  loaded host key device=COM3 path=host_key
+17:43:22.715 INFO  file recorder started device=COM3 dir=./serial_logs
+17:43:22.715 INFO  started mapping device=COM3 ssh_port=44003
+17:43:22.715 INFO  SSH server listening device=COM3 port=44003

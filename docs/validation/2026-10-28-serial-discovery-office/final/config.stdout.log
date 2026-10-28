@@ -1,0 +1,19 @@
+=== RUN   TestSerialDiscoveryDefaults
+--- PASS: TestSerialDiscoveryDefaults (0.00s)
+=== RUN   TestSerialDiscoveryYAMLAndJSON
+--- PASS: TestSerialDiscoveryYAMLAndJSON (0.00s)
+=== RUN   TestSerialDiscoveryCloneOwnsExclude
+--- PASS: TestSerialDiscoveryCloneOwnsExclude (0.00s)
+=== RUN   TestSerialDiscoveryDefaults
+--- PASS: TestSerialDiscoveryDefaults (0.00s)
+=== RUN   TestSerialDiscoveryYAMLAndJSON
+--- PASS: TestSerialDiscoveryYAMLAndJSON (0.00s)
+=== RUN   TestSerialDiscoveryCloneOwnsExclude
+--- PASS: TestSerialDiscoveryCloneOwnsExclude (0.00s)
+=== RUN   TestSerialDiscoveryDefaults
+--- PASS: TestSerialDiscoveryDefaults (0.00s)
+=== RUN   TestSerialDiscoveryYAMLAndJSON
+--- PASS: TestSerialDiscoveryYAMLAndJSON (0.00s)
+=== RUN   TestSerialDiscoveryCloneOwnsExclude
+--- PASS: TestSerialDiscoveryCloneOwnsExclude (0.00s)
+PASS

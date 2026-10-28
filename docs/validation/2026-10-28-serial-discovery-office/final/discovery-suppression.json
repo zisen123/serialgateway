@@ -1,0 +1,7 @@
+﻿{
+    "others":  "COM46:44046:115200,COM47:44047:115200",
+    "elapsed_ms":  5385,
+    "window_ms":  4000,
+    "samples":  2,
+    "victim":  "COM25"
+}

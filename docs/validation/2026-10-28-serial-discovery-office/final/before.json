@@ -1,0 +1,133 @@
+﻿{
+    "processes":  [
+                      {
+                          "ProcessId":  15852,
+                          "Name":  "adb.exe",
+                          "CreationDate":  "\/Date(1792977573722)\/",
+                          "ExecutablePath":  "C:\\adb\\platform-tools\\adb.exe"
+                      },
+                      {
+                          "ProcessId":  17492,
+                          "Name":  "tssh.exe",
+                          "CreationDate":  "\/Date(1792981657748)\/",
+                          "ExecutablePath":  "C:\\Users\\yicong.wu\\scoop\\shims\\tssh.exe"
+                      },
+                      {
+                          "ProcessId":  26036,
+                          "Name":  "ssh.exe",
+                          "CreationDate":  "\/Date(1792904932754)\/",
+                          "ExecutablePath":  "C:\\Windows\\System32\\OpenSSH\\ssh.exe"
+                      },
+                      {
+                          "ProcessId":  27296,
+                          "Name":  "serial-gateway.exe",
+                          "CreationDate":  "\/Date(1792905291544)\/",
+                          "ExecutablePath":  "C:\\Users\\yicong.wu\\Documents\\SerialGateway\\serial-gateway.exe"
+                      },
+                      {
+                          "ProcessId":  30968,
+                          "Name":  "ssh.exe",
+                          "CreationDate":  "\/Date(1793109954486)\/",
+                          "ExecutablePath":  "C:\\windows\\System32\\OpenSSH\\ssh.exe"
+                      },
+                      {
+                          "ProcessId":  31096,
+                          "Name":  "tssh.exe",
+                          "CreationDate":  "\/Date(1792981657875)\/",
+                          "ExecutablePath":  "C:\\Users\\yicong.wu\\scoop\\apps\\tssh\\current\\tssh.exe"
+                      },
+                      {
+                          "ProcessId":  33120,
+                          "Name":  "tssh.exe",
+                          "CreationDate":  "\/Date(1793068691958)\/",
+                          "ExecutablePath":  "C:\\Users\\yicong.wu\\scoop\\shims\\tssh.exe"
+                      },
+                      {
+                          "ProcessId":  33324,
+                          "Name":  "ssh.exe",
+                          "CreationDate":  "\/Date(1793176357183)\/",
+                          "ExecutablePath":  "C:\\windows\\System32\\OpenSSH\\ssh.exe"
+                      },
+                      {
+                          "ProcessId":  36360,
+                          "Name":  "ssh.exe",
+                          "CreationDate":  "\/Date(1793109954458)\/",
+                          "ExecutablePath":  "C:\\windows\\System32\\OpenSSH\\ssh.exe"
+                      },
+                      {
+                          "ProcessId":  38032,
+                          "Name":  "ssh.exe",
+                          "CreationDate":  "\/Date(1793116888484)\/",
+                          "ExecutablePath":  "C:\\windows\\System32\\OpenSSH\\ssh.exe"
+                      },
+                      {
+                          "ProcessId":  39152,
+                          "Name":  "tssh.exe",
+                          "CreationDate":  "\/Date(1793068692002)\/",
+                          "ExecutablePath":  "C:\\Users\\yicong.wu\\scoop\\apps\\tssh\\current\\tssh.exe"
+                      },
+                      {
+                          "ProcessId":  41608,
+                          "Name":  "ssh.exe",
+                          "CreationDate":  "\/Date(1793180477701)\/",
+                          "ExecutablePath":  "C:\\windows\\System32\\OpenSSH\\ssh.exe"
+                      }
+                  ],
+    "listeners":  [
+                      {
+                          "LocalAddress":  "127.0.0.1",
+                          "LocalPort":  5037,
+                          "OwningProcess":  15852
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2203,
+                          "OwningProcess":  27296
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2215,
+                          "OwningProcess":  27296
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2221,
+                          "OwningProcess":  27296
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2225,
+                          "OwningProcess":  27296
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2234,
+                          "OwningProcess":  27296
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2238,
+                          "OwningProcess":  27296
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2246,
+                          "OwningProcess":  27296
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  2247,
+                          "OwningProcess":  27296
+                      },
+                      {
+                          "LocalAddress":  "::",
+                          "LocalPort":  18080,
+                          "OwningProcess":  27296
+                      },
+                      {
+                          "LocalAddress":  "127.0.0.1",
+                          "LocalPort":  19825,
+                          "OwningProcess":  27296
+                      }
+                  ]
+}

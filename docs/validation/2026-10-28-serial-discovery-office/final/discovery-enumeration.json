@@ -1,0 +1,15 @@
+﻿{
+    "go":  [
+               "COM3",
+               "COM25",
+               "COM46",
+               "COM47"
+           ],
+    "powershell":  [
+                       "COM3",
+                       "COM25",
+                       "COM46",
+                       "COM47"
+                   ],
+    "excluded":  "COM3"
+}

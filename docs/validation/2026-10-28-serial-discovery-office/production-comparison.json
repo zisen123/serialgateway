@@ -1,0 +1,17 @@
+{
+  "success": true,
+  "checks": {
+    "process_preserved": true,
+    "service_preserved": true,
+    "exe_hash_preserved": true,
+    "config_hash_preserved": true,
+    "host_key_hash_preserved": true,
+    "listeners_preserved": true,
+    "mapping_resources_preserved": true,
+    "tunnels_preserved": true,
+    "remote_reachability_preserved": true
+  },
+  "connected_changes": [],
+  "before_sampled": "2026-10-28T17:06:57.0363999+08:00",
+  "after_sampled": "2026-10-28T17:44:00.1293870+08:00"
+}

@@ -1,0 +1,31 @@
+=== RUN   TestCompactHandlerDerivedDuringWrite
+=== RUN   TestCompactHandlerDerivedDuringWrite/WithAttrs
+=== RUN   TestCompactHandlerDerivedDuringWrite/WithGroup
+--- PASS: TestCompactHandlerDerivedDuringWrite (0.01s)
+    --- PASS: TestCompactHandlerDerivedDuringWrite/WithAttrs (0.01s)
+    --- PASS: TestCompactHandlerDerivedDuringWrite/WithGroup (0.00s)
+=== RUN   TestCompactHandlerConcurrentDerivedHandlers
+--- PASS: TestCompactHandlerConcurrentDerivedHandlers (0.00s)
+=== RUN   TestCompactHandlerDerivedStateIsolation
+--- PASS: TestCompactHandlerDerivedStateIsolation (0.00s)
+=== RUN   TestCompactHandlerDerivedDuringWrite
+=== RUN   TestCompactHandlerDerivedDuringWrite/WithAttrs
+=== RUN   TestCompactHandlerDerivedDuringWrite/WithGroup
+--- PASS: TestCompactHandlerDerivedDuringWrite (0.00s)
+    --- PASS: TestCompactHandlerDerivedDuringWrite/WithAttrs (0.00s)
+    --- PASS: TestCompactHandlerDerivedDuringWrite/WithGroup (0.00s)
+=== RUN   TestCompactHandlerConcurrentDerivedHandlers
+--- PASS: TestCompactHandlerConcurrentDerivedHandlers (0.00s)
+=== RUN   TestCompactHandlerDerivedStateIsolation
+--- PASS: TestCompactHandlerDerivedStateIsolation (0.00s)
+=== RUN   TestCompactHandlerDerivedDuringWrite
+=== RUN   TestCompactHandlerDerivedDuringWrite/WithAttrs
+=== RUN   TestCompactHandlerDerivedDuringWrite/WithGroup
+--- PASS: TestCompactHandlerDerivedDuringWrite (0.00s)
+    --- PASS: TestCompactHandlerDerivedDuringWrite/WithAttrs (0.00s)
+    --- PASS: TestCompactHandlerDerivedDuringWrite/WithGroup (0.00s)
+=== RUN   TestCompactHandlerConcurrentDerivedHandlers
+--- PASS: TestCompactHandlerConcurrentDerivedHandlers (0.00s)
+=== RUN   TestCompactHandlerDerivedStateIsolation
+--- PASS: TestCompactHandlerDerivedStateIsolation (0.00s)
+PASS

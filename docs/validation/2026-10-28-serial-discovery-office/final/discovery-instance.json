@@ -1,0 +1,17 @@
+﻿{
+    "excluded":  "COM3",
+    "process":  {
+                    "executable_path":  "C:\\Users\\yicong.wu\\AppData\\Local\\Temp\\serialgateway-hotload.q7zW39cV\\serial-gateway-hotload-test.exe",
+                    "creation_time":  "2026-10-28T09:43:05.1711670Z",
+                    "process_id":  42496
+                },
+    "host_key_sha256":  "3ED99F6644625D2020DD256FE8541C3D706B0D95A62343363F38510FFA667636",
+    "interval":  "1s",
+    "http_port":  34799,
+    "mapped":  [
+                   "COM25",
+                   "COM46",
+                   "COM47"
+               ],
+    "base_port":  44000
+}

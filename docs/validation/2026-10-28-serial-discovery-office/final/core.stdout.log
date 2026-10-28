@@ -1,0 +1,157 @@
+=== RUN   TestDiscoveryDisabledDoesNotEnumerate
+--- PASS: TestDiscoveryDisabledDoesNotEnumerate (0.01s)
+=== RUN   TestDiscoveryStartupPeriodicAndUnplugPreservesMapping
+--- PASS: TestDiscoveryStartupPeriodicAndUnplugPreservesMapping (0.02s)
+=== RUN   TestDiscoveryStartupDoesNotWaitForInterval
+--- PASS: TestDiscoveryStartupDoesNotWaitForInterval (0.00s)
+=== RUN   TestDiscoveryFiltersCanonicalCOMAndExactExclude
+--- PASS: TestDiscoveryFiltersCanonicalCOMAndExactExclude (0.01s)
+=== RUN   TestDiscoveryDefaultsAndConfiguredBaudratePriority
+--- PASS: TestDiscoveryDefaultsAndConfiguredBaudratePriority (0.01s)
+=== RUN   TestDiscoveryBindFailureIsolatedAndRetried
+--- PASS: TestDiscoveryBindFailureIsolatedAndRetried (0.02s)
+=== RUN   TestDiscoveryRecorderFailureIsolatedAndRetried
+--- PASS: TestDiscoveryRecorderFailureIsolatedAndRetried (0.01s)
+=== RUN   TestDiscoveryEnumerationFailureRetries
+--- PASS: TestDiscoveryEnumerationFailureRetries (0.01s)
+=== RUN   TestDiscoveryDeleteSuppressionAndExplicitReadd
+=== RUN   TestDiscoveryDeleteSuppressionAndExplicitReadd/mapping
+=== RUN   TestDiscoveryDeleteSuppressionAndExplicitReadd/reload
+=== RUN   TestDiscoveryDeleteSuppressionAndExplicitReadd/config
+--- PASS: TestDiscoveryDeleteSuppressionAndExplicitReadd (0.02s)
+    --- PASS: TestDiscoveryDeleteSuppressionAndExplicitReadd/mapping (0.01s)
+    --- PASS: TestDiscoveryDeleteSuppressionAndExplicitReadd/reload (0.01s)
+    --- PASS: TestDiscoveryDeleteSuppressionAndExplicitReadd/config (0.01s)
+=== RUN   TestDiscoveryFailedReaddPreservesSuppression
+--- PASS: TestDiscoveryFailedReaddPreservesSuppression (0.01s)
+=== RUN   TestDiscoveryDeleteRacesWithEnumeration
+--- PASS: TestDiscoveryDeleteRacesWithEnumeration (0.01s)
+=== RUN   TestDiscoveryConcurrentDeleteApplyAndShutdown
+--- PASS: TestDiscoveryConcurrentDeleteApplyAndShutdown (0.00s)
+=== RUN   TestDiscoveryCancellationAndShutdownDoNotWaitForEnumeration
+=== RUN   TestDiscoveryCancellationAndShutdownDoNotWaitForEnumeration/context
+=== RUN   TestDiscoveryCancellationAndShutdownDoNotWaitForEnumeration/shutdown
+--- PASS: TestDiscoveryCancellationAndShutdownDoNotWaitForEnumeration (0.01s)
+    --- PASS: TestDiscoveryCancellationAndShutdownDoNotWaitForEnumeration/context (0.00s)
+    --- PASS: TestDiscoveryCancellationAndShutdownDoNotWaitForEnumeration/shutdown (0.00s)
+=== RUN   TestDiscoveryPreCanceledAndStoppedDoNotEnumerate
+=== RUN   TestDiscoveryPreCanceledAndStoppedDoNotEnumerate/context
+=== RUN   TestDiscoveryPreCanceledAndStoppedDoNotEnumerate/shutdown
+--- PASS: TestDiscoveryPreCanceledAndStoppedDoNotEnumerate (0.01s)
+    --- PASS: TestDiscoveryPreCanceledAndStoppedDoNotEnumerate/context (0.00s)
+    --- PASS: TestDiscoveryPreCanceledAndStoppedDoNotEnumerate/shutdown (0.00s)
+=== RUN   TestDiscoveryRepeatedRunDoesNotOverlapEnumeration
+--- PASS: TestDiscoveryRepeatedRunDoesNotOverlapEnumeration (0.01s)
+=== RUN   TestDiscoveryConfigSnapshotsAndGlobalChangesRejected
+--- PASS: TestDiscoveryConfigSnapshotsAndGlobalChangesRejected (0.00s)
+=== RUN   TestDiscoveryAllSerialSSHTunnelsDeltaDeleteAndReconnect
+--- PASS: TestDiscoveryAllSerialSSHTunnelsDeltaDeleteAndReconnect (3.03s)
+=== RUN   TestDiscoveryPartialTunnelDeleteFailureSuppressesBeforeRemoval
+--- PASS: TestDiscoveryPartialTunnelDeleteFailureSuppressesBeforeRemoval (0.02s)
+=== RUN   TestDiscoveryTunnelConflictIsolatedAndRetried
+--- PASS: TestDiscoveryTunnelConflictIsolatedAndRetried (0.01s)
+=== RUN   TestDiscoveryDisabledDoesNotEnumerate
+--- PASS: TestDiscoveryDisabledDoesNotEnumerate (0.00s)
+=== RUN   TestDiscoveryStartupPeriodicAndUnplugPreservesMapping
+--- PASS: TestDiscoveryStartupPeriodicAndUnplugPreservesMapping (0.02s)
+=== RUN   TestDiscoveryStartupDoesNotWaitForInterval
+--- PASS: TestDiscoveryStartupDoesNotWaitForInterval (0.01s)
+=== RUN   TestDiscoveryFiltersCanonicalCOMAndExactExclude
+--- PASS: TestDiscoveryFiltersCanonicalCOMAndExactExclude (0.01s)
+=== RUN   TestDiscoveryDefaultsAndConfiguredBaudratePriority
+--- PASS: TestDiscoveryDefaultsAndConfiguredBaudratePriority (0.01s)
+=== RUN   TestDiscoveryBindFailureIsolatedAndRetried
+--- PASS: TestDiscoveryBindFailureIsolatedAndRetried (0.02s)
+=== RUN   TestDiscoveryRecorderFailureIsolatedAndRetried
+--- PASS: TestDiscoveryRecorderFailureIsolatedAndRetried (0.01s)
+=== RUN   TestDiscoveryEnumerationFailureRetries
+--- PASS: TestDiscoveryEnumerationFailureRetries (0.01s)
+=== RUN   TestDiscoveryDeleteSuppressionAndExplicitReadd
+=== RUN   TestDiscoveryDeleteSuppressionAndExplicitReadd/mapping
+=== RUN   TestDiscoveryDeleteSuppressionAndExplicitReadd/reload
+=== RUN   TestDiscoveryDeleteSuppressionAndExplicitReadd/config
+--- PASS: TestDiscoveryDeleteSuppressionAndExplicitReadd (0.03s)
+    --- PASS: TestDiscoveryDeleteSuppressionAndExplicitReadd/mapping (0.01s)
+    --- PASS: TestDiscoveryDeleteSuppressionAndExplicitReadd/reload (0.01s)
+    --- PASS: TestDiscoveryDeleteSuppressionAndExplicitReadd/config (0.01s)
+=== RUN   TestDiscoveryFailedReaddPreservesSuppression
+--- PASS: TestDiscoveryFailedReaddPreservesSuppression (0.01s)
+=== RUN   TestDiscoveryDeleteRacesWithEnumeration
+--- PASS: TestDiscoveryDeleteRacesWithEnumeration (0.01s)
+=== RUN   TestDiscoveryConcurrentDeleteApplyAndShutdown
+--- PASS: TestDiscoveryConcurrentDeleteApplyAndShutdown (0.00s)
+=== RUN   TestDiscoveryCancellationAndShutdownDoNotWaitForEnumeration
+=== RUN   TestDiscoveryCancellationAndShutdownDoNotWaitForEnumeration/context
+=== RUN   TestDiscoveryCancellationAndShutdownDoNotWaitForEnumeration/shutdown
+--- PASS: TestDiscoveryCancellationAndShutdownDoNotWaitForEnumeration (0.01s)
+    --- PASS: TestDiscoveryCancellationAndShutdownDoNotWaitForEnumeration/context (0.00s)
+    --- PASS: TestDiscoveryCancellationAndShutdownDoNotWaitForEnumeration/shutdown (0.00s)
+=== RUN   TestDiscoveryPreCanceledAndStoppedDoNotEnumerate
+=== RUN   TestDiscoveryPreCanceledAndStoppedDoNotEnumerate/context
+=== RUN   TestDiscoveryPreCanceledAndStoppedDoNotEnumerate/shutdown
+--- PASS: TestDiscoveryPreCanceledAndStoppedDoNotEnumerate (0.00s)
+    --- PASS: TestDiscoveryPreCanceledAndStoppedDoNotEnumerate/context (0.00s)
+    --- PASS: TestDiscoveryPreCanceledAndStoppedDoNotEnumerate/shutdown (0.00s)
+=== RUN   TestDiscoveryRepeatedRunDoesNotOverlapEnumeration
+--- PASS: TestDiscoveryRepeatedRunDoesNotOverlapEnumeration (0.00s)
+=== RUN   TestDiscoveryConfigSnapshotsAndGlobalChangesRejected
+--- PASS: TestDiscoveryConfigSnapshotsAndGlobalChangesRejected (0.00s)
+=== RUN   TestDiscoveryAllSerialSSHTunnelsDeltaDeleteAndReconnect
+--- PASS: TestDiscoveryAllSerialSSHTunnelsDeltaDeleteAndReconnect (3.03s)
+=== RUN   TestDiscoveryPartialTunnelDeleteFailureSuppressesBeforeRemoval
+--- PASS: TestDiscoveryPartialTunnelDeleteFailureSuppressesBeforeRemoval (0.01s)
+=== RUN   TestDiscoveryTunnelConflictIsolatedAndRetried
+--- PASS: TestDiscoveryTunnelConflictIsolatedAndRetried (0.01s)
+=== RUN   TestDiscoveryDisabledDoesNotEnumerate
+--- PASS: TestDiscoveryDisabledDoesNotEnumerate (0.00s)
+=== RUN   TestDiscoveryStartupPeriodicAndUnplugPreservesMapping
+--- PASS: TestDiscoveryStartupPeriodicAndUnplugPreservesMapping (0.02s)
+=== RUN   TestDiscoveryStartupDoesNotWaitForInterval
+--- PASS: TestDiscoveryStartupDoesNotWaitForInterval (0.01s)
+=== RUN   TestDiscoveryFiltersCanonicalCOMAndExactExclude
+--- PASS: TestDiscoveryFiltersCanonicalCOMAndExactExclude (0.01s)
+=== RUN   TestDiscoveryDefaultsAndConfiguredBaudratePriority
+--- PASS: TestDiscoveryDefaultsAndConfiguredBaudratePriority (0.01s)
+=== RUN   TestDiscoveryBindFailureIsolatedAndRetried
+--- PASS: TestDiscoveryBindFailureIsolatedAndRetried (0.02s)
+=== RUN   TestDiscoveryRecorderFailureIsolatedAndRetried
+--- PASS: TestDiscoveryRecorderFailureIsolatedAndRetried (0.01s)
+=== RUN   TestDiscoveryEnumerationFailureRetries
+--- PASS: TestDiscoveryEnumerationFailureRetries (0.01s)
+=== RUN   TestDiscoveryDeleteSuppressionAndExplicitReadd
+=== RUN   TestDiscoveryDeleteSuppressionAndExplicitReadd/mapping
+=== RUN   TestDiscoveryDeleteSuppressionAndExplicitReadd/reload
+=== RUN   TestDiscoveryDeleteSuppressionAndExplicitReadd/config
+--- PASS: TestDiscoveryDeleteSuppressionAndExplicitReadd (0.03s)
+    --- PASS: TestDiscoveryDeleteSuppressionAndExplicitReadd/mapping (0.01s)
+    --- PASS: TestDiscoveryDeleteSuppressionAndExplicitReadd/reload (0.01s)
+    --- PASS: TestDiscoveryDeleteSuppressionAndExplicitReadd/config (0.01s)
+=== RUN   TestDiscoveryFailedReaddPreservesSuppression
+--- PASS: TestDiscoveryFailedReaddPreservesSuppression (0.01s)
+=== RUN   TestDiscoveryDeleteRacesWithEnumeration
+--- PASS: TestDiscoveryDeleteRacesWithEnumeration (0.01s)
+=== RUN   TestDiscoveryConcurrentDeleteApplyAndShutdown
+--- PASS: TestDiscoveryConcurrentDeleteApplyAndShutdown (0.00s)
+=== RUN   TestDiscoveryCancellationAndShutdownDoNotWaitForEnumeration
+=== RUN   TestDiscoveryCancellationAndShutdownDoNotWaitForEnumeration/context
+=== RUN   TestDiscoveryCancellationAndShutdownDoNotWaitForEnumeration/shutdown
+--- PASS: TestDiscoveryCancellationAndShutdownDoNotWaitForEnumeration (0.00s)
+    --- PASS: TestDiscoveryCancellationAndShutdownDoNotWaitForEnumeration/context (0.00s)
+    --- PASS: TestDiscoveryCancellationAndShutdownDoNotWaitForEnumeration/shutdown (0.00s)
+=== RUN   TestDiscoveryPreCanceledAndStoppedDoNotEnumerate
+=== RUN   TestDiscoveryPreCanceledAndStoppedDoNotEnumerate/context
+=== RUN   TestDiscoveryPreCanceledAndStoppedDoNotEnumerate/shutdown
+--- PASS: TestDiscoveryPreCanceledAndStoppedDoNotEnumerate (0.01s)
+    --- PASS: TestDiscoveryPreCanceledAndStoppedDoNotEnumerate/context (0.00s)
+    --- PASS: TestDiscoveryPreCanceledAndStoppedDoNotEnumerate/shutdown (0.00s)
+=== RUN   TestDiscoveryRepeatedRunDoesNotOverlapEnumeration
+--- PASS: TestDiscoveryRepeatedRunDoesNotOverlapEnumeration (0.00s)
+=== RUN   TestDiscoveryConfigSnapshotsAndGlobalChangesRejected
+--- PASS: TestDiscoveryConfigSnapshotsAndGlobalChangesRejected (0.00s)
+=== RUN   TestDiscoveryAllSerialSSHTunnelsDeltaDeleteAndReconnect
+--- PASS: TestDiscoveryAllSerialSSHTunnelsDeltaDeleteAndReconnect (3.03s)
+=== RUN   TestDiscoveryPartialTunnelDeleteFailureSuppressesBeforeRemoval
+--- PASS: TestDiscoveryPartialTunnelDeleteFailureSuppressesBeforeRemoval (0.02s)
+=== RUN   TestDiscoveryTunnelConflictIsolatedAndRetried
+--- PASS: TestDiscoveryTunnelConflictIsolatedAndRetried (0.01s)
+PASS

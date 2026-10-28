@@ -1,0 +1,65 @@
+{
+  "success": true,
+  "windows_unique_tests": 57,
+  "windows_passes": 171,
+  "count": 3,
+  "remote_directory": "C:\\Users\\yicong.wu\\AppData\\Local\\Temp\\serialgateway-hotload.q7zW39cV",
+  "discovery_instance": {
+    "excluded": "COM3",
+    "process": {
+      "executable_path": "C:\\Users\\yicong.wu\\AppData\\Local\\Temp\\serialgateway-hotload.q7zW39cV\\serial-gateway-hotload-test.exe",
+      "creation_time": "2026-10-28T09:43:05.1711670Z",
+      "process_id": 42496
+    },
+    "host_key_sha256": "3ED99F6644625D2020DD256FE8541C3D706B0D95A62343363F38510FFA667636",
+    "interval": "1s",
+    "http_port": 34799,
+    "mapped": [
+      "COM25",
+      "COM46",
+      "COM47"
+    ],
+    "base_port": 44000
+  },
+  "suppression": {
+    "others": "COM46:44046:115200,COM47:44047:115200",
+    "elapsed_ms": 5385,
+    "window_ms": 4000,
+    "samples": 2,
+    "victim": "COM25"
+  },
+  "final_mappings": [
+    {
+      "baudrate": 19200,
+      "connected": false,
+      "connections": 0,
+      "serial_port": "COM25",
+      "ssh_port": 44025,
+      "status": "active"
+    },
+    {
+      "baudrate": 115200,
+      "connected": false,
+      "connections": 0,
+      "serial_port": "COM3",
+      "ssh_port": 44003,
+      "status": "active"
+    },
+    {
+      "baudrate": 115200,
+      "connected": false,
+      "connections": 0,
+      "serial_port": "COM46",
+      "ssh_port": 44046,
+      "status": "active"
+    },
+    {
+      "baudrate": 115200,
+      "connected": false,
+      "connections": 0,
+      "serial_port": "COM47",
+      "ssh_port": 44047,
+      "status": "active"
+    }
+  ]
+}

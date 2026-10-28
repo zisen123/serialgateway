@@ -1,0 +1,20 @@
+/tmp/sg-discovery-office-4212689-20261028/bundle/serial-gateway-hotload-test.exe: go1.26.3
+	path	github.com/zisen123/serialgateway/cmd/serial-gateway
+	mod	github.com/zisen123/serialgateway	v0.0.0-20261028094158-4212689d59b1	
+	dep	github.com/anmitsu/go-shlex	v0.0.0-20200514113438-38f4b401e2be	h1:9AeTilPcZAjCFIImctFaOjnTIavg87rW78vTPkQqLI8=
+	dep	github.com/gliderlabs/ssh	v0.3.8	h1:a4YXD1V7xMF9g5nTkdfnja3Sxy1PVDCj1Zg4Wb8vY6c=
+	dep	go.bug.st/serial	v1.6.4	h1:7FmqNPgVp3pu2Jz5PoPtbZ9jJO5gnEnZIvnI1lzve8A=
+	dep	golang.org/x/crypto	v0.51.0	h1:IBPXwPfKxY7cWQZ38ZCIRPI50YLeevDLlLnyC5wRGTI=
+	dep	golang.org/x/sys	v0.44.0	h1:ildZl3J4uzeKP07r2F++Op7E9B29JRUy+a27EibtBTQ=
+	dep	gopkg.in/natefinch/lumberjack.v2	v2.2.1	h1:bBRl1b0OH9s/DuPhuXpNl+VtCaJXFZ5/uEFST95x9zc=
+	dep	gopkg.in/yaml.v3	v3.0.1	h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	CGO_ENABLED=0
+	build	GOARCH=amd64
+	build	GOOS=windows
+	build	GOAMD64=v1
+	build	vcs=git
+	build	vcs.revision=4212689d59b14650015ee28f7dadfeee21dedc15
+	build	vcs.time=2026-10-28T09:41:58Z
+	build	vcs.modified=false

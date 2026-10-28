@@ -1,0 +1,160 @@
+﻿{
+    "config":  {
+                   "gateway":  {
+                                   "http_port":  34799
+                               },
+                   "serial_defaults":  {
+                                           "baudrate":  115200,
+                                           "timeout":  5000000000,
+                                           "bytesize":  8,
+                                           "parity":  "N",
+                                           "stopbits":  1,
+                                           "write_timeout":  10000000000,
+                                           "exec_silence_timeout":  5000000000,
+                                           "exec_max_duration":  30000000000
+                                       },
+                   "serial_discovery":  {
+                                            "enabled":  true,
+                                            "scan_interval":  1000000000,
+                                            "exclude":  [
+                                                            "com3"
+                                                        ]
+                                        },
+                   "ring_buffer":  {
+                                       "max_lines":  100000,
+                                       "max_bytes":  10485760
+                                   },
+                   "ssh":  {
+                               "base_port":  44000,
+                               "auth":  {
+                                            "type":  "password",
+                                            "password":  "REDACTED",
+                                            "public_keys":  null
+                                        }
+                           },
+                   "reconnect":  {
+                                     "initial_interval":  1000000000,
+                                     "max_interval":  30000000000,
+                                     "discard_input_on_disconnect":  false
+                                 },
+                   "reverse_tunnel":  {
+                                          "name":  "",
+                                          "kind":  "",
+                                          "host":  "",
+                                          "port":  0,
+                                          "user":  "",
+                                          "password":  "",
+                                          "private_key_file":  "",
+                                          "remote_port":  0,
+                                          "target_host":  "",
+                                          "local_port":  0,
+                                          "bind_address":  "",
+                                          "mode":  "",
+                                          "target_user":  "",
+                                          "target_password":  "",
+                                          "target_private_key_file":  ""
+                                      },
+                   "adb_reverse_tunnel":  {
+                                              "name":  "",
+                                              "kind":  "",
+                                              "host":  "",
+                                              "port":  0,
+                                              "user":  "",
+                                              "password":  "",
+                                              "private_key_file":  "",
+                                              "remote_port":  0,
+                                              "target_host":  "",
+                                              "local_port":  0,
+                                              "bind_address":  "",
+                                              "mode":  "",
+                                              "target_user":  "",
+                                              "target_password":  "",
+                                              "target_private_key_file":  ""
+                                          },
+                   "serial_ssh_tunnel":  {
+                                             "name":  "",
+                                             "kind":  "",
+                                             "host":  "",
+                                             "port":  0,
+                                             "user":  "",
+                                             "password":  "",
+                                             "private_key_file":  "",
+                                             "remote_port":  0,
+                                             "target_host":  "",
+                                             "local_port":  0,
+                                             "bind_address":  "",
+                                             "mode":  "",
+                                             "target_user":  "",
+                                             "target_password":  "",
+                                             "target_private_key_file":  ""
+                                         },
+                   "reverse_tunnels":  null,
+                   "file_recording":  {
+                                          "output_dir":  "./serial_logs",
+                                          "max_size_mb":  1024,
+                                          "trim_size_mb":  100
+                                      },
+                   "logging":  {
+                                   "level":  "info",
+                                   "format":  "text",
+                                   "output":  "file",
+                                   "file_path":  "../evidence/discovery-gateway.log",
+                                   "max_size_mb":  100,
+                                   "max_age_days":  30,
+                                   "max_backups":  7,
+                                   "compress":  false
+                               },
+                   "ports":  [
+                                 {
+                                     "device":  "COM46",
+                                     "baudrate":  115200
+                                 },
+                                 {
+                                     "device":  "COM47",
+                                     "baudrate":  115200
+                                 },
+                                 {
+                                     "device":  "COM25",
+                                     "baudrate":  19200
+                                 },
+                                 {
+                                     "device":  "COM3",
+                                     "baudrate":  115200
+                                 }
+                             ]
+               },
+    "mappings":  [
+                     {
+                         "baudrate":  19200,
+                         "connected":  false,
+                         "connections":  0,
+                         "serial_port":  "COM25",
+                         "ssh_port":  44025,
+                         "status":  "active"
+                     },
+                     {
+                         "baudrate":  115200,
+                         "connected":  false,
+                         "connections":  0,
+                         "serial_port":  "COM3",
+                         "ssh_port":  44003,
+                         "status":  "active"
+                     },
+                     {
+                         "baudrate":  115200,
+                         "connected":  false,
+                         "connections":  0,
+                         "serial_port":  "COM46",
+                         "ssh_port":  44046,
+                         "status":  "active"
+                     },
+                     {
+                         "baudrate":  115200,
+                         "connected":  false,
+                         "connections":  0,
+                         "serial_port":  "COM47",
+                         "ssh_port":  44047,
+                         "status":  "active"
+                     }
+                 ]
+}

@@ -1,0 +1,19 @@
+{
+    "samples":  [
+                    {
+                        "port":  3336,
+                        "type":  "System.Net.Sockets.TcpListener",
+                        "address":  "127.0.0.1:3336"
+                    },
+                    {
+                        "port":  3337,
+                        "type":  "System.Net.Sockets.TcpListener",
+                        "address":  "127.0.0.1:3337"
+                    },
+                    {
+                        "port":  3338,
+                        "type":  "System.Net.Sockets.TcpListener",
+                        "address":  "127.0.0.1:3338"
+                    }
+                ]
+}

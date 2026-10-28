@@ -1,0 +1,77 @@
+[
+  {
+    "port": 2203,
+    "tcp": true,
+    "ssh_handshake": true,
+    "ssh_version": "SSH-2.0-Go"
+  },
+  {
+    "port": 2215,
+    "tcp": true,
+    "ssh_handshake": true,
+    "ssh_version": "SSH-2.0-Go"
+  },
+  {
+    "port": 2221,
+    "tcp": true,
+    "ssh_handshake": true,
+    "ssh_version": "SSH-2.0-Go"
+  },
+  {
+    "port": 2225,
+    "tcp": true,
+    "ssh_handshake": true,
+    "ssh_version": "SSH-2.0-Go"
+  },
+  {
+    "port": 2234,
+    "tcp": true,
+    "ssh_handshake": true,
+    "ssh_version": "SSH-2.0-Go"
+  },
+  {
+    "port": 2238,
+    "tcp": true,
+    "ssh_handshake": true,
+    "ssh_version": "SSH-2.0-Go"
+  },
+  {
+    "port": 2246,
+    "tcp": true,
+    "ssh_handshake": true,
+    "ssh_version": "SSH-2.0-Go"
+  },
+  {
+    "port": 2247,
+    "tcp": true,
+    "ssh_handshake": true,
+    "ssh_version": "SSH-2.0-Go"
+  },
+  {
+    "port": 10006,
+    "tcp": true,
+    "ssh_handshake": true,
+    "ssh_version": "SSH-2.0-OpenSSH_for_Windows_9.5"
+  },
+  {
+    "port": 10022,
+    "tcp": true,
+    "ssh_handshake": true,
+    "ssh_version": "SSH-2.0-Go"
+  },
+  {
+    "port": 10001,
+    "tcp": true,
+    "error": "Error reading SSH protocol banner"
+  },
+  {
+    "port": 15037,
+    "tcp": true,
+    "ssh_handshake": null
+  },
+  {
+    "port": 18080,
+    "tcp": true,
+    "ssh_handshake": null
+  }
+]

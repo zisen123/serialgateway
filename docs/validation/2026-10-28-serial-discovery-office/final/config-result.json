@@ -1,0 +1,8 @@
+﻿{
+    "exit_code":  "0",
+    "tests":  [
+                  "TestSerialDiscoveryCloneOwnsExclude",
+                  "TestSerialDiscoveryDefaults",
+                  "TestSerialDiscoveryYAMLAndJSON"
+              ]
+}
