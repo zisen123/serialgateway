@@ -270,6 +270,13 @@ class OfflineContract(unittest.TestCase):
         for forbidden in ('/write', '/exec', '/tail', 'Open()', 'ssh.exe', 'Stop-Process'):
             self.assertNotIn(forbidden, smoke)
         self.assertNotIn('catch { }', code)
+        reserve = code.split('function ReservePort {')[1].split('function ReadBanner')[0]
+        for needle in ('$script:portCursor', '30000', '39999', '$i -lt 10000', 'Get-NetTCPConnection -ErrorAction',
+                       'ExclusiveAddressUse', '-eq $port -and $port -gt 2200'):
+            self.assertIn(needle, code if needle == '$script:portCursor' else reserve)
+        self.assertNotIn('IPAddress]::Loopback, 0)', code)
+        for forbidden in ('Stop-Process', '.Kill()', 'taskkill'):
+            self.assertNotIn(forbidden, reserve)
         self.assertNotIn('ge ($cycles * [Math]::Max', code)
         self.assertIn('ReadBanner', smoke)
         self.assertIn('Method DELETE', smoke)

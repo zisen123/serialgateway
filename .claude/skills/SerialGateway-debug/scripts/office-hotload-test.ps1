@@ -19,11 +19,24 @@ function SnapshotOriginal {
     } | Select-Object LocalAddress,LocalPort,OwningProcess | Sort-Object OwningProcess,LocalPort,LocalAddress)
     return @{ processes=$proc; listeners=$listen }
 }
+# 端口游标：非临时端口段 30000..39999（映射到 COM27800..37799，仍满足 base_port 2200 的 >2200 前提）。
+# 不用 bind(0)：Windows 动态端口范围可能很低，随机端口既不保证 >2200，也可能与 COM 派生端口混淆；
+# 跳过任何状态（含 TIME_WAIT）的现有连接；只在回环上占位，不碰生产端口，也不杀占用者。
+$script:portCursor = 30000 + (Get-Random -Minimum 0 -Maximum 10000)
 function ReservePort {
-    $ln = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0)
-    $ln.Start()
-    Assert ($ln.LocalEndpoint.Port -gt 2200) '随机端口不足以映射高 COM 编号'
-    return $ln
+    $busy = @{}
+    foreach ($c in @(Get-NetTCPConnection -ErrorAction SilentlyContinue)) { $busy[[int]$c.LocalPort] = $true }
+    for ($i = 0; $i -lt 10000; $i++) {
+        $port = 30000 + (($script:portCursor - 30000 + $i) % 10000)
+        if ($busy.ContainsKey($port)) { continue }
+        $ln = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, $port)
+        $ln.ExclusiveAddressUse = $true
+        try { $ln.Start() } catch { $ln.Stop(); continue }
+        Assert ($ln.LocalEndpoint.Port -eq $port -and $port -gt 2200 -and $port -ge 30000 -and $port -le 39999) '保留端口不在预期的非临时窗口'
+        $script:portCursor = 30000 + (($port - 30000 + 1) % 10000)
+        return $ln
+    }
+    throw '有界 10000 次尝试仍未在 30000..39999 找到空闲端口'
 }
 function ReadBanner([int]$Port) {
     $tcp = New-Object Net.Sockets.TcpClient
