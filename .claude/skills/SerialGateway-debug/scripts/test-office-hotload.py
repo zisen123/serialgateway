@@ -83,6 +83,7 @@ class OfflineContract(unittest.TestCase):
         self.repo = self.root/'repo space'
         self.repo.mkdir(); (self.repo/'go.mod').write_text('module mock\n')
         for rel, body in (('internal/core/d_test.go', 'func TestDiscoveryB(t *testing.T) {}\nfunc TestDiscoveryA(t *testing.T) {}\nfunc TestOther(t *testing.T) {}\n'),
+                          ('internal/log/l_test.go', 'func TestCompactHandlerB(t *testing.T) {}\nfunc TestCompactHandlerA(t *testing.T) {}\nfunc TestLogOther(t *testing.T) {}\n'),
                           ('internal/config/d_test.go', 'func TestSerialDiscoveryDefaults(t *testing.T) {}\n'),
                           ('cmd/serial-gateway/a_test.go', 'func TestApplicationReady(t *testing.T) {}\nfunc TestWindowsServiceStop(t *testing.T) {}\nfunc TestWindowsPlatformX(t *testing.T) {}\n')):
             path = self.repo/rel; path.parent.mkdir(parents=True); path.write_text('package x\n'+body)
@@ -201,6 +202,9 @@ class OfflineContract(unittest.TestCase):
         suites = {item['name']: item for item in scenario['suites']}
         self.assertEqual(suites['core']['expected'], ['TestDiscoveryA', 'TestDiscoveryB'])
         self.assertEqual(suites['config']['run'], '^TestSerialDiscovery')
+        self.assertEqual(suites['log']['run'], '^TestCompactHandler')
+        self.assertEqual(suites['log']['expected'], ['TestCompactHandlerA', 'TestCompactHandlerB'])
+        self.assertEqual([item['name'] for item in scenario['suites']], ['core', 'config', 'log', 'app'])
         self.assertEqual(suites['app']['expected'], ['TestApplicationReady', 'TestWindowsServiceStop'])
         template = (out/'bundle/isolated.discovery.template.yaml').read_text()
         for needle in ('serial_discovery: {enabled: true', 'ports: []', 'reverse_tunnel: {host: ""}',
@@ -213,7 +217,7 @@ class OfflineContract(unittest.TestCase):
         self.assertNotIn('isolated-hotload-test', template)
 
     def test_discovery_missing_source_tests_stop_before_any_command(self):
-        (self.repo/'internal/config/d_test.go').unlink()
+        (self.repo/'internal/log/l_test.go').unlink()
         result = self.run_script('--discovery', '--plan-only')
         self.assertEqual(result.returncode, 2)
         self.assertEqual(self.call_list(), [])
@@ -227,13 +231,14 @@ class OfflineContract(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('outcome=passed', (output/'result.txt').read_text())
         sums = (output/'bundle/SHA256SUMS').read_text().splitlines()
-        self.assertEqual(len(sums), 9)
+        self.assertEqual(len(sums), 10)
         for name in ('scenario.json', 'isolated.discovery.template.yaml', 'serialgateway-hotload-core.test.exe',
-                     'serialgateway-hotload-config.test.exe', 'serialgateway-hotload-app.test.exe'):
+                     'serialgateway-hotload-config.test.exe', 'serialgateway-hotload-log.test.exe',
+                     'serialgateway-hotload-app.test.exe'):
             self.assertTrue(any(line.endswith('  '+name) for line in sums), name)
         pkgs = [args[-1] for kind, args in self.call_list() if kind == 'go']
         self.assertEqual(pkgs, ['./cmd/serial-gateway/', './internal/http/', './internal/core/',
-                                './internal/config/', './cmd/serial-gateway/'])
+                                './internal/config/', './internal/log/', './cmd/serial-gateway/'])
         runner_ps = [args for kind, args in self.call_list() if kind == 'runner' and '--ps5' in args]
         self.assertEqual(len(runner_ps), 1)
         for mode in ('nodiscoverycli', 'nodiscoverykey'):
@@ -270,6 +275,11 @@ class OfflineContract(unittest.TestCase):
         for forbidden in ('/write', '/exec', '/tail', 'Open()', 'ssh.exe', 'Stop-Process'):
             self.assertNotIn(forbidden, smoke)
         self.assertNotIn('catch { }', code)
+        self.assertEqual(code.count('$readyClock.ElapsedMilliseconds -lt 30000'), 2)
+        self.assertNotIn('$i -lt 200;', code)
+        self.assertNotIn('$i -lt 100;', code)
+        self.assertIn('discovery-ready-phase.json', code)
+        self.assertIn("'/api/ports') -TimeoutSec 2", code)
         reserve = code.split('function ReservePort {')[1].split('function ReadBanner')[0]
         for needle in ('$script:portCursor', '30000', '39999', '$i -lt 10000', 'Get-NetTCPConnection -ErrorAction',
                        'ExclusiveAddressUse', '-eq $port -and $port -gt 2200'):

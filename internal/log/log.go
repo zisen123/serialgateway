@@ -71,7 +71,7 @@ type compactHandler struct {
 	level    slog.Leveler
 	w        io.Writer
 	color    bool
-	mu       sync.Mutex
+	mu       *sync.Mutex // 写入同一 writer 的所有派生 handler 共享此锁。
 	preAttrs []slog.Attr
 	group    string
 }
@@ -191,6 +191,7 @@ func New(cfg *config.LoggingConfig) (*slog.Logger, error) {
 			level: level,
 			w:     w,
 			color: color,
+			mu:    &sync.Mutex{},
 		}
 	default:
 		return nil, fmt.Errorf("unknown log format: %q (valid: text, json)", cfg.Format)

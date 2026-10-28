@@ -80,10 +80,10 @@ printf 'repo=%s\ngo=%s\nrunner=%s\nssh_alias=%s\ncount=%s\ndiscovery=%s\nsource_
   "$REPO" "$GO" "$RUNNER" "$HOST" "$COUNT" "$DISCOVERY" "$SRC_COMMIT" "$SRC_DIRTY" >"$OUTPUT/plan.txt"
 # 发现模板：真实 COM 只做 SSH 映射；全部隧道禁用、ports 为空；密码由 PS 每次随机生成。
 # 路径相对 PS 创建的 discovery 子目录，host_key/日志/录制器与旧网关和生产完全隔离。
-declare -a SUITE_NAMES=(core config app)
-declare -A SUITE_EXE=([core]=serialgateway-hotload-core.test.exe [config]=serialgateway-hotload-config.test.exe [app]=serialgateway-hotload-app.test.exe)
-declare -A SUITE_PKG=([core]=./internal/core/ [config]=./internal/config/ [app]=./cmd/serial-gateway/)
-declare -A SUITE_RUN=([core]='^TestDiscovery' [config]='^TestSerialDiscovery' [app]='^Test(Application|WindowsService)')
+declare -a SUITE_NAMES=(core config log app)
+declare -A SUITE_EXE=([core]=serialgateway-hotload-core.test.exe [config]=serialgateway-hotload-config.test.exe [log]=serialgateway-hotload-log.test.exe [app]=serialgateway-hotload-app.test.exe)
+declare -A SUITE_PKG=([core]=./internal/core/ [config]=./internal/config/ [log]=./internal/log/ [app]=./cmd/serial-gateway/)
+declare -A SUITE_RUN=([core]='^TestDiscovery' [config]='^TestSerialDiscovery' [log]='^TestCompactHandler' [app]='^Test(Application|WindowsService)')
 # 从同一提交的源码提取 expected 顶层测试名；Windows 测试程序的 -test.list 必须与它完全一致。
 suite_tests() {
   local pkg=$1 regex=$2
@@ -106,10 +106,13 @@ if $DISCOVERY; then
     ((${#_arr[@]} > 0)) || { printf '源码中没有匹配 %s 的测试: %s\n' "${SUITE_RUN[$name]}" "$name" >&2; exit 2; }
     unset -n _arr
   done
-  python3 -I - "$OUTPUT/bundle/scenario.json" \
-    core "${SUITE_EXE[core]}" "${SUITE_RUN[core]}" "${TESTS_core[*]}" \
-    config "${SUITE_EXE[config]}" "${SUITE_RUN[config]}" "${TESTS_config[*]}" \
-    app "${SUITE_EXE[app]}" "${SUITE_RUN[app]}" "${TESTS_app[*]}" <<'PY'
+  suite_args=()
+  for name in "${SUITE_NAMES[@]}"; do
+    declare -n _arr="TESTS_$name"
+    suite_args+=("$name" "${SUITE_EXE[$name]}" "${SUITE_RUN[$name]}" "${_arr[*]}")
+    unset -n _arr
+  done
+  python3 -I - "$OUTPUT/bundle/scenario.json" "${suite_args[@]}" <<'PY'
 import json, sys
 out, rest = sys.argv[1], sys.argv[2:]
 suites = [dict(name=rest[i], exe=rest[i+1], run=rest[i+2], expected=rest[i+3].split())
@@ -136,7 +139,8 @@ if $DISCOVERY; then
     (cd -- "$REPO" && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 "$GO" test -c -o "$OUTPUT/bundle/${SUITE_EXE[$name]}" "${SUITE_PKG[$name]}") \
       >"$OUTPUT/build-$name.stdout.log" 2>"$OUTPUT/build-$name.stderr.log"
   done
-  MANIFEST+=(scenario.json isolated.discovery.template.yaml "${SUITE_EXE[core]}" "${SUITE_EXE[config]}" "${SUITE_EXE[app]}")
+  MANIFEST+=(scenario.json isolated.discovery.template.yaml)
+  for name in "${SUITE_NAMES[@]}"; do MANIFEST+=("${SUITE_EXE[$name]}"); done
 fi
 (cd -- "$OUTPUT/bundle" && sha256sum -- "${MANIFEST[@]}") >"$OUTPUT/bundle/SHA256SUMS"
 STAGE=remote-setup

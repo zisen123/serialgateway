@@ -171,15 +171,29 @@ function RunDiscoverySmoke($Scenario) {
     $api = 'http://127.0.0.1:'+$httpPort
     $script:discoveryInfo = @{process=$identity; http_port=$httpPort; base_port=$base; excluded=$excluded; interval=[string]$Scenario.discovery_interval}
     SaveJson $script:discoveryInfo 'discovery-instance.json'
+    # 就绪等待用真实 elapsed 总上限 30s；单次 GET 2s 超时。循环次数不等于时间。
+    # 首次失败/超时立即留 phase 证据（监听归属、进程存活、异常），以区分「未监听」与「已监听但 HTTP 无响应」。
     $ready = $false
-    for ($i=0; $i -lt 200; $i++) {
+    $readyClock = [Diagnostics.Stopwatch]::StartNew()
+    $phaseSaved = $false
+    $lastError = $null
+    while ($readyClock.ElapsedMilliseconds -lt 30000) {
         $gw.Refresh(); Assert (-not $gw.HasExited) '发现网关启动即退出'
         try {
             AssertOwnedListener $httpPort $gw.Id '发现网关 HTTP 端口不归本次测试进程'
-            $goPorts = HttpGet ($api+'/api/ports'); $ready = $true; break
-        } catch { Start-Sleep -Milliseconds 100 }
+            $goPorts = Invoke-RestMethod ($api+'/api/ports') -TimeoutSec 2; $ready = $true; break
+        } catch {
+            $lastError = $_.Exception.Message
+            if (-not $phaseSaved) {
+                $phaseSaved = $true
+                $owners = @(ListenerOwners $httpPort)
+                SaveJson @{phase='http-ready-first-failure'; elapsed_ms=[long]$readyClock.ElapsedMilliseconds; process_alive=(-not $gw.HasExited); listener_owners=@($owners); expected_owner=$gw.Id; error=$lastError} 'discovery-ready-phase.json'
+            }
+            Start-Sleep -Milliseconds 100
+        }
     }
-    Assert $ready '发现网关 HTTP 未就绪'
+    $readyClock.Stop()
+    Assert $ready ('发现网关 HTTP 30s 内未就绪，elapsed_ms='+$readyClock.ElapsedMilliseconds+' 最后错误: '+$lastError)
     $cfg = HttpGet ($api+'/api/config')
     Assert ($cfg.serial_discovery.enabled -eq $true) '发现未启用'
     Assert (-not $cfg.reverse_tunnel.host -and -not $cfg.adb_reverse_tunnel.host -and -not $cfg.serial_ssh_tunnel.host -and @(NonNull $cfg.reverse_tunnels).Count -eq 0) '发现网关意外启用隧道'
@@ -318,7 +332,7 @@ try {
     Assert ((Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash -ieq $ManifestHash) '上传 manifest hash 不一致'
     $baseNames = @('office-hotload-test.ps1','isolated.template.yaml','serial-gateway-hotload-test.exe','serialgateway-hotload-http.test.exe')
     # --discovery 才会在 manifest 增加这些文件；默认流程仍是原来的 4 项。
-    $discoveryNames = @('scenario.json','isolated.discovery.template.yaml','serialgateway-hotload-core.test.exe','serialgateway-hotload-config.test.exe','serialgateway-hotload-app.test.exe')
+    $discoveryNames = @('scenario.json','isolated.discovery.template.yaml','serialgateway-hotload-core.test.exe','serialgateway-hotload-config.test.exe','serialgateway-hotload-log.test.exe','serialgateway-hotload-app.test.exe')
     $lines = @(Get-Content -LiteralPath $manifestPath)
     $Discovery = (@($lines | Where-Object { $_ -match '  scenario\.json$' }).Count -gt 0)
     $names = @($baseNames)
@@ -422,16 +436,19 @@ try {
     Assert (-not ($originalIds -contains $gateway.Id)) '测试 PID 与原进程重叠'
     $base = 'http://127.0.0.1:'+$httpPort
     $ready = $false
-    for ($i=0; $i -lt 100; $i++) {
+    $readyClock = [Diagnostics.Stopwatch]::StartNew()
+    $lastError = $null
+    while ($readyClock.ElapsedMilliseconds -lt 30000) {
         $gateway.Refresh(); Assert (-not $gateway.HasExited) '测试网关启动即退出'
         try {
             $listener = @(Get-NetTCPConnection -State Listen -LocalPort $httpPort -ErrorAction Stop)
             Assert ($listener.Count -gt 0 -and @($listener | Where-Object {$_.OwningProcess -ne $gateway.Id}).Count -eq 0) 'HTTP 端口不是本次测试网关所有'
             $c = Invoke-RestMethod ($base+'/api/config') -TimeoutSec 2
             $ready = $true; break
-        } catch { Start-Sleep -Milliseconds 100 }
+        } catch { $lastError = $_.Exception.Message; Start-Sleep -Milliseconds 100 }
     }
-    Assert $ready '测试网关 HTTP 未就绪'
+    $readyClock.Stop()
+    Assert $ready ('测试网关 HTTP 30s 内未就绪，elapsed_ms='+$readyClock.ElapsedMilliseconds+' 最后错误: '+$lastError)
     Assert ($c.gateway.http_port -eq $httpPort -and @($c.ports | Where-Object {$null -ne $_}).Count -eq 0 -and @($c.reverse_tunnels | Where-Object {$null -ne $_}).Count -eq 0) '隔离初始配置不符'
     Assert (-not $c.reverse_tunnel.host -and -not $c.adb_reverse_tunnel.host -and -not $c.serial_ssh_tunnel.host) '隔离网关意外启用生产隧道'
     $initialHash = (Get-FileHash -LiteralPath $configPath -Algorithm SHA256).Hash
