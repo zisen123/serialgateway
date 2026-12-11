@@ -37,6 +37,10 @@ type driver struct {
 }
 
 func Run(argv []string, stdout, stderr io.Writer) int {
+	return runWithInput(argv, os.Stdin, stdout, stderr)
+}
+
+func runWithInput(argv []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	jsonMode := hasJSONFlag(argv)
 	p, perr := parseArgs(argv)
 	if perr != nil {
@@ -63,7 +67,7 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 		)
 	}
 
-	d := &driver{json: jsonMode, stdin: os.Stdin, stdout: stdout, stderr: stderr, p: p}
+	d := &driver{json: jsonMode, stdin: stdin, stdout: stdout, stderr: stderr, p: p}
 	if err := d.validateFlags(command); err != nil {
 		return d.fail(err)
 	}
@@ -125,6 +129,12 @@ func (d *driver) validateFlags(command string) *CLIError {
 		{"show-buffer", command == "write"},
 		{"escapes", command == "write"},
 		{"newline", command == "write"},
+		{"log", command == "ssh"},
+		{"duration", command == "ssh"},
+		{"expect", command == "ssh"},
+		{"known-hosts", command == "ssh"},
+		{"expected-host-key", command == "ssh"},
+		{"password-env", command == "ssh"},
 	} {
 		_, boolPresent := d.p.boolFlags[rule.name]
 		if (boolPresent || len(d.p.flags(rule.name)) > 0) && !rule.allowed {
@@ -207,7 +217,10 @@ func printUsage(w io.Writer) {
   tail <目标> [--lines N]        读取最近 N 行（默认 200）
   log <目标>                     读取完整环形缓冲日志
   ssh <目标> [--user 用户] [-- <ssh 参数>]
-                                 按 /api/mappings 的 ssh_port 连接设备
+                                 按 /api/mappings 的 ssh_port 用系统 ssh 连接
+  ssh <目标> [--user 用户] [--log 文件] [--duration 秒] [--expect 正则]
+      [--known-hosts 文件] [--expected-host-key SHA256:...] [--password-env 变量]
+                                 指定高级选项后使用内建 SSH，不透传 ssh 参数
 
 选项:
   --config 文件        指定配置文件
@@ -218,8 +231,14 @@ func printUsage(w io.Writer) {
   --silence-timeout 秒 exec 静默超时（透传 server）
   --max-duration 秒    exec 最长执行时间（透传 server）
   --lines N            tail 行数
-  --user 用户          ssh 用户名
-  --timeout 秒         HTTP 请求超时（默认 30）
+  --user 用户          ssh 用户名（内建 SSH 默认 root）
+  --log 文件           ssh 原始字节日志，拒绝覆盖；加 --duration 可定时退出
+  --duration 秒        ssh 只读采集时长（可用小数）
+  --expect 正则        ssh 只读，匹配即退出；未指定时长则最多等待 30 秒
+  --known-hosts 文件   ssh 主机密钥文件（默认 ~/.ssh/known_hosts）
+  --expected-host-key SHA256:...  ssh 只信任指定指纹，优先于 known_hosts
+  --password-env 变量  内建 SSH 从指定环境变量读取密码
+  --timeout 秒         HTTP 请求与内建 SSH 建连超时（默认 30）
   --file 路径|-        reload 使用 JSON 对象文件；- 显式读取标准输入
   --data JSON          reload 使用 JSON 对象，与 --file 互斥
   --baudrate N         mapping add 的串口速率；省略时用服务端默认值

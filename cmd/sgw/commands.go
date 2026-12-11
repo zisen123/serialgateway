@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net/url"
-	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -612,6 +611,10 @@ func (d *driver) cmdSSH(args []string) int {
 		return d.fail(cerr)
 	}
 	extra = append(extra, d.p.dd...)
+	advanced, cerr := d.parseSSHOptions(extra)
+	if cerr != nil {
+		return d.fail(cerr)
+	}
 
 	client := newServerClient(target.Server, d.httpTimeout())
 	body, cerr := client.get(context.Background(), "/api/mappings", nil)
@@ -649,29 +652,34 @@ func (d *driver) cmdSSH(args []string) int {
 	}
 
 	host := serverHost(target.Server.URL)
-	sshArgumentList := sshArgs(host, found.SSHPort, strings.TrimSpace(d.flag("user")), extra)
-	if err := runSSH(sshArgumentList, os.Stdin, d.stdout, d.stderr); err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
-			code := ExitRemote
-			if exitErr.ExitCode() == 255 {
-				code = ExitConnect
-			}
-			cherr := newError(code, kindForCode(code), fmt.Sprintf("ssh 退出码 %d", exitErr.ExitCode()), "检查网络、端口与用户名")
-			return d.failTarget(cherr, target.Server.Name, target.Device, target.Label())
+	if advanced != nil {
+		cerr = d.runAdvancedSSH(host, found.SSHPort, advanced)
+	} else {
+		cerr = d.runSystemSSH(sshArgs(host, found.SSHPort, strings.TrimSpace(d.flag("user")), extra))
+	}
+	if cerr != nil {
+		return d.failTarget(cerr, target.Server.Name, target.Device, target.Label())
+	}
+	return d.success(target.Server.Name, target.Device, target.Label(), map[string]any{
+		"ssh_port": found.SSHPort,
+		"host":     host,
+	})
+}
+
+func (d *driver) runSystemSSH(args []string) *CLIError {
+	err := runSSH(args, d.stdin, d.stdout, d.stderr)
+	if err == nil {
+		return nil
+	}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		code := ExitRemote
+		if exitErr.ExitCode() == 255 {
+			code = ExitConnect
 		}
-		return d.failTarget(
-			connectError("无法启动 ssh: "+err.Error(), "确认 ssh 客户端在 PATH 中"),
-			target.Server.Name, target.Device, target.Label(),
-		)
+		return newError(code, kindForCode(code), fmt.Sprintf("ssh 退出码 %d", exitErr.ExitCode()), "检查网络、端口与用户名")
 	}
-	if d.json {
-		return d.success(target.Server.Name, target.Device, target.Label(), map[string]any{
-			"ssh_port": found.SSHPort,
-			"host":     host,
-		})
-	}
-	return ExitOK
+	return connectError("无法启动 ssh: "+err.Error(), "确认 ssh 客户端在 PATH 中")
 }
 
 func serverHost(rawURL string) string {

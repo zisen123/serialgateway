@@ -211,7 +211,7 @@ aliases:
 ### D1 实现语言与 ssh 边界（已决定）
 CLI 用 Go，位于 `cmd/sgw`。当前 `cmdSSH` 通过 `os/exec` 调 PATH 中的系统 `ssh`，不是 Go SSH 库，也不调用 `serial_ssh.py`；端口来自 `/api/mappings`，host 来自 server URL，`--user` 和 `--` 后参数透传。系统 ssh 的 known_hosts/信任策略保持其自身行为。
 
-`serial_ssh.py` 的 `--send-spaces`、`--expect`、`--duration`、`--log`、`--ready-marker`、`--known-hosts`、指纹 pin 等尚未移植，列为待做。迁移前不能用 `sgw ssh` 替代零等待截停、持续原始捕获或 expectation 判断。
+`serial_ssh.py` 的第一阶段能力已移植到 `sgw ssh`：`--expect`、`--duration`、`--log`（原始字节、拒绝覆盖）、`--known-hosts`、`--expected-host-key`（pin 优先）、`--password-env`。仍待移植：`--send-spaces`、`--ready-marker` 的零等待时序。迁移前不能用 `sgw ssh` 替代 bootdelay=0 截停。
 
 ### D2 配置位置（已决定）
 采用第 2.1 节的 `config.yaml`、servers 列表和 aliases 映射，不放 skill 目录，不支持旧的 `servers.yaml`/`devices:` 结构，也不支持 `SGW_SERVER`。`--config` 与 `SGW_CONFIG` 的覆盖/合并按 `config.go` 执行。
@@ -223,7 +223,7 @@ CLI 用 Go，位于 `cmd/sgw`。当前 `cmdSSH` 通过 `os/exec` 调 PATH 中的
 当前保留在 skill，仓库没有其副本，Go CLI 也不依赖它。高级 SSH 能力若迁入 Go，再决定删除 Python 或保留作兼容工具；迁入仓库 vendor 的旧提议不再视为既定方案。
 
 ### D5 分步迁移（基本完成）
-CLI 基础命令与管理命令均已实现并验收；主 skill 已从 203 行瘦身到 133 行，curl 配方删除，长内容移入 `references/serial-transport.md`、`board-ops.md`、`discovery.md`、`log-offset.md`。`sgw ssh` 的高级能力（`--send-spaces`、`--expect`、`--ready-marker`、主机指纹 pin）仍由 `scripts/serial_ssh.py` 承担，最后收敛。
+CLI 基础命令、管理命令与 `sgw ssh` 第一阶段（expect/duration/log/known_hosts/pin）均已实现并验收；主 skill 已从 203 行瘦身到 133 行，curl 配方删除，长内容移入 `references/serial-transport.md`、`board-ops.md`、`discovery.md`、`log-offset.md`。`--send-spaces`、`--ready-marker` 的零等待截停仍由 `scripts/serial_ssh.py` 承担。
 
 ### D6 exec 尾换行（已决定）
 `exec` 已实现自动补尾换行，已有 `\n` 不重复补。直接 HTTP API 仍须手写 `%0A`；老脚本若继续直调 API，不经过 CLI，不存在 CLI 双补问题。`write` 则保持原样，必须显式 `--newline` 或 `--escapes` 才产生换行。
@@ -237,4 +237,5 @@ CLI 基础命令与管理命令均已实现并验收；主 skill 已从 203 行�
 
 - **已实现并验收**：Go CLI、配置加载/合并、server/device/alias 寻址；servers、ports、mappings、exec、write、tail、log、系统 ssh 包装；exec 尾换行、SSE 解析、多目标及退出码/JSON 信封；write 的 `--escapes` / `--newline` / `--show-buffer` 与简化默认输出；reload；mapping add/rm；tunnels；tunnel rm；删除命令的非交互 `--yes` 门禁及单 server 约束；Windows 交叉编译；PTY 双 gateway testbed；管理命令与 write 的 httptest 单测。
 - **已落地**：主 skill 瘦身到 133 行（原 203 行），新增 `references/serial-transport.md`、`board-ops.md`、`discovery.md`、`log-offset.md`；Linux/Windows 二进制放在 skill 的 `bin/` 下，自包含调用。
-- **待做**：`sgw ssh` 高级捕获/expect/主机身份参数；办公机 Windows 二进制的实际部署验证；旧 skill 配方在下游会话中的残留清理。
+- **sgw ssh 第一阶段**：`--expect`（跨块匹配，仅给 expect 时默认 30 秒上限）、`--duration`、`--log`（原始字节、拒绝覆盖）、`--known-hosts`、`--expected-host-key`（优先于 known_hosts）、`--password-env`；stdin EOF 后按 1.5 秒输出静默收尾，避免网关不关通道导致挂起。已在 PTY 双实例上验证握手、指纹拒绝、日志保真、expect 命中与超时。
+- **待做**：`--send-spaces` / `--ready-marker` 零等待截停；办公机 Windows 二进制只在只读命令上验证过，exec/write 未对真实板验收；旧 skill 配方在下游会话中的残留清理。
