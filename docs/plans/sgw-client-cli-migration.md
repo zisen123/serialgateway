@@ -216,14 +216,14 @@ CLI 用 Go，位于 `cmd/sgw`。当前 `cmdSSH` 通过 `os/exec` 调 PATH 中的
 ### D2 配置位置（已决定）
 采用第 2.1 节的 `config.yaml`、servers 列表和 aliases 映射，不放 skill 目录，不支持旧的 `servers.yaml`/`devices:` 结构，也不支持 `SGW_SERVER`。`--config` 与 `SGW_CONFIG` 的覆盖/合并按 `config.go` 执行。
 
-### D3 Windows 构建与分发（部分完成）
-`GOOS=windows go build ./cmd/sgw` 交叉编译已通过，说明可以产出 Windows 二进制；办公机本地安装位置、升级和分发机制仍未定，不能把“可编译”写成“已部署”。
+### D3 Windows 构建与分发（已决定）
+采用 skill 目录自包含：Linux 与 Windows 二进制分别放在 `~/.claude/skills/serialgateway/bin/sgw` 和 `bin/sgw.exe`，skill 内用相对/绝对路径调用，不依赖 PATH。升级方式为重新构建并覆盖这两个文件；仓库仍是唯一源码，skill 目录只放产物。办公机尚未实际部署验证，不能把“已放入 skill 目录”写成“办公机已可用”。
 
 ### D4 serial_ssh.py 归属（待决）
 当前保留在 skill，仓库没有其副本，Go CLI 也不依赖它。高级 SSH 能力若迁入 Go，再决定删除 Python 或保留作兼容工具；迁入仓库 vendor 的旧提议不再视为既定方案。
 
-### D5 分步迁移（进行中）
-CLI 基础命令已实现，管理命令由队友本轮补齐；skill 瘦身尚未实施。新旧配方会短期并存，切换以验收场景通过为准，不预设“两周”期限。先迁移 HTTP 机械动作，SSH 高级能力最后收敛，避免 bootdelay=0 流程被不完整替代。
+### D5 分步迁移（基本完成）
+CLI 基础命令与管理命令均已实现并验收；主 skill 已从 203 行瘦身到 133 行，curl 配方删除，长内容移入 `references/serial-transport.md`、`board-ops.md`、`discovery.md`、`log-offset.md`。`sgw ssh` 的高级能力（`--send-spaces`、`--expect`、`--ready-marker`、主机指纹 pin）仍由 `scripts/serial_ssh.py` 承担，最后收敛。
 
 ### D6 exec 尾换行（已决定）
 `exec` 已实现自动补尾换行，已有 `\n` 不重复补。直接 HTTP API 仍须手写 `%0A`；老脚本若继续直调 API，不经过 CLI，不存在 CLI 双补问题。`write` 则保持原样，必须显式 `--newline` 或 `--escapes` 才产生换行。
@@ -235,6 +235,6 @@ CLI 基础命令已实现，管理命令由队友本轮补齐；skill 瘦身尚�
 
 ## 六、实现状态
 
-- **已实现**：Go CLI、配置加载/合并、server/device/alias 寻址；servers、ports、mappings、exec、write 基础写入、tail、log、系统 ssh 包装；exec 尾换行、SSE 解析、多目标及退出码/JSON 信封；Windows 交叉编译；PTY 双 gateway testbed。
-- **本轮新增（并行实现，按约定待合入）**：write 的 `--escapes` / `--newline` / `--show-buffer` 与简化默认输出；reload；mapping add/rm；tunnels；tunnel rm；删除命令的非交互 `--yes` 门禁及单 server 约束。
-- **待做**：上述并行改动的合入与端到端验收；`sgw ssh` 高级捕获/expect/主机身份参数；skill 与 references 实际瘦身；Windows 二进制分发和升级机制。
+- **已实现并验收**：Go CLI、配置加载/合并、server/device/alias 寻址；servers、ports、mappings、exec、write、tail、log、系统 ssh 包装；exec 尾换行、SSE 解析、多目标及退出码/JSON 信封；write 的 `--escapes` / `--newline` / `--show-buffer` 与简化默认输出；reload；mapping add/rm；tunnels；tunnel rm；删除命令的非交互 `--yes` 门禁及单 server 约束；Windows 交叉编译；PTY 双 gateway testbed；管理命令与 write 的 httptest 单测。
+- **已落地**：主 skill 瘦身到 133 行（原 203 行），新增 `references/serial-transport.md`、`board-ops.md`、`discovery.md`、`log-offset.md`；Linux/Windows 二进制放在 skill 的 `bin/` 下，自包含调用。
+- **待做**：`sgw ssh` 高级捕获/expect/主机身份参数；办公机 Windows 二进制的实际部署验证；旧 skill 配方在下游会话中的残留清理。
