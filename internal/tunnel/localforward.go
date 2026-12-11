@@ -81,6 +81,9 @@ func (t *LocalForward) run() {
 }
 
 func (t *LocalForward) serve() error {
+	if err := validateRemotePortPolicy(*t.cfg, nil); err != nil {
+		return err
+	}
 	addr := net.JoinHostPort(t.cfg.Host, fmt.Sprintf("%d", t.cfg.Port))
 
 	clientCfg, err := clientConfig(t.cfg.User, t.cfg.Password, t.cfg.PrivateKeyFile)
@@ -89,6 +92,7 @@ func (t *LocalForward) serve() error {
 	}
 	ctx, cancel := context.WithCancel(t.ctx)
 	defer cancel()
+	pinRemoteHostKey(clientCfg, t.cfg.RemoteHostKeySHA256)
 	client, err := dialSSH(ctx, addr, clientCfg)
 	if err != nil {
 		return fmt.Errorf("dial %s: %w", addr, err)

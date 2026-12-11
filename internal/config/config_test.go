@@ -28,6 +28,26 @@ func TestLoadDefaults(t *testing.T) {
 	}
 }
 
+func TestLoadADBReclaimPolicy(t *testing.T) {
+	path := t.TempDir() + "/reclaim.yaml"
+	content := "adb_reverse_tunnel:\n  host: relay.example\n  remote_port_policy: reclaim_adb\n  remote_host_key_sha256: SHA256:trusted-pin\n"
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.AdbReverseTunnel.RemotePortPolicy != "reclaim_adb" || cfg.AdbReverseTunnel.RemoteHostKeySHA256 != "SHA256:trusted-pin" {
+		t.Fatal("YAML lost reclaim policy or host key pin")
+	}
+	cloned := Clone(cfg)
+	cloned.AdbReverseTunnel.RemotePortPolicy = "retry"
+	if cfg.AdbReverseTunnel.RemotePortPolicy != "reclaim_adb" {
+		t.Fatal("clone mutated original policy")
+	}
+}
+
 func TestApplyDefaultsSetsReverseTunnelTargetHost(t *testing.T) {
 	cfg := &Config{}
 	cfg.ReverseTunnel.Host = "example.com"

@@ -1,9 +1,10 @@
 package http
 
 import (
-	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
+	"strconv"
 
 	"github.com/zisen123/serialgateway/internal/config"
 	"github.com/zisen123/serialgateway/internal/core"
@@ -38,7 +39,7 @@ func (gw *Gateway) Handler() http.Handler {
 }
 
 func (gw *Gateway) StartHTTP() {
-	addr := fmt.Sprintf(":%d", gw.runtime.Config().Gateway.HTTPPort)
+	addr := net.JoinHostPort(gw.runtime.Config().Gateway.Host, strconv.Itoa(gw.runtime.Config().Gateway.HTTPPort))
 	gw.logger.Info("HTTP API listening", "addr", addr)
 	if err := http.ListenAndServe(addr, gw.Handler()); err != nil {
 		gw.logger.Error("HTTP API stopped", "error", err)

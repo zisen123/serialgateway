@@ -89,15 +89,17 @@ func TestRemotePorts(t *testing.T) {
 // fixture 实现真实 SSH 远端转发，并记录每轮连接的监听请求。
 // 每个 SSH 连接独占监听集合，不依赖真实 COM 口或外部 SSH 服务。
 type reverseSSHFixture struct {
-	listener      net.Listener
-	config        *gossh.ServerConfig
-	mu            sync.Mutex
-	clients       map[*gossh.ServerConn]bool
-	requests      []int
-	cancelEntered chan struct{}
-	cancelBlock   bool
-	cancelReject  int // 下列计数及开关在客户端 Start 前配置。
-	cancelCalls   int
+	listener       net.Listener
+	config         *gossh.ServerConfig
+	mu             sync.Mutex
+	clients        map[*gossh.ServerConn]bool
+	requests       []int
+	cancelEntered  chan struct{}
+	cancelBlock    bool
+	cancelReject   int // 下列计数及开关在客户端 Start 前配置。
+	cancelCalls    int
+	fingerprint    string
+	sessionHandler func(gossh.NewChannel) // Start 前设置，默认仍拒绝全部 session。
 }
 
 func newReverseSSHFixture(t *testing.T) *reverseSSHFixture {
@@ -116,7 +118,7 @@ func newReverseSSHFixture(t *testing.T) *reverseSSHFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture := &reverseSSHFixture{listener: ln, config: cfg, clients: make(map[*gossh.ServerConn]bool)}
+	fixture := &reverseSSHFixture{listener: ln, config: cfg, clients: make(map[*gossh.ServerConn]bool), fingerprint: gossh.FingerprintSHA256(signer.PublicKey())}
 	t.Cleanup(func() { ln.Close(); fixture.disconnect() })
 	go func() {
 		for {
@@ -171,7 +173,11 @@ func (f *reverseSSHFixture) serve(raw net.Conn) {
 	}()
 	go func() {
 		for ch := range chans {
-			_ = ch.Reject(gossh.Prohibited, "fixture")
+			if ch.ChannelType() == "session" && f.sessionHandler != nil {
+				go f.sessionHandler(ch)
+			} else {
+				_ = ch.Reject(gossh.Prohibited, "fixture")
+			}
 		}
 	}()
 	for req := range reqs {

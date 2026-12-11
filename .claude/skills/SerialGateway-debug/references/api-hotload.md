@@ -60,7 +60,7 @@ PowerShell 退出码、数组 splat、BOM 与原始日志判定统一读取 [[/h
 
 - 保存阶段、完整退出码、stdout/stderr、前后快照、summary 和测试实例身份。退出码缺失、SSH 断流、summary 缺失或归属不明都不是成功；通过同一已配置通道只读核终态后再决定后续，不盲重跑。
 - 日志 `PASS` 但 `ExitCode` 为空：先核当前进程和原始日志，按桥接 reference 修正退出码获取方式；不能改成“空值即 0”。
-- `accepted` 后远端监听失败：看后台错误及实际 bind。Manager 不执行远端 holder cleanup；不为新项杀旧服务。
+- `accepted` 后远端监听失败：看后台错误及实际 bind。Manager 默认不执行远端 holder cleanup；显式 `reclaim_adb` 仅按 README 的受限 ADB 归属验证回收，保持旧通用清理禁用。新策略验收仅使用自有 stub/临时端口，见 [[adb-port-reclaim.md]]；不为新项杀旧服务。
 - 清理仅针对本次登记的 PID，核**创建时间 + EXE 路径**后停止。PID 消失表示已退出；PID 被复用/路径不符则保持现场并报失败，不按进程名批量杀。
 - 二进制、配置、host key、录制器均留在测试目录，保留日志。归档时不搬 EXE/私钥进 skill；确认归属并获授权后才删除测试目录。
 

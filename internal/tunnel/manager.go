@@ -26,14 +26,15 @@ var (
 
 // Status 表示已接受的逻辑隧道，并不证明 SSH 已连接；不包含认证字段。
 type Status struct {
-	Name        string        `json:"name"`
-	Kind        string        `json:"kind"`
-	Host        string        `json:"host"`
-	Port        int           `json:"port"`
-	BindAddress string        `json:"bind_address"`
-	LocalPort   int           `json:"local_port,omitempty"`
-	State       string        `json:"state"`
-	Forwards    []ForwardSpec `json:"forwards"`
+	Name             string        `json:"name"`
+	Kind             string        `json:"kind"`
+	Host             string        `json:"host"`
+	Port             int           `json:"port"`
+	BindAddress      string        `json:"bind_address"`
+	LocalPort        int           `json:"local_port,omitempty"`
+	RemotePortPolicy string        `json:"remote_port_policy"`
+	State            string        `json:"state"`
+	Forwards         []ForwardSpec `json:"forwards"`
 }
 
 type tunnelSpec struct {
@@ -264,7 +265,7 @@ func (m *Manager) Snapshot() []Status {
 		} else if len(entry.serialFailed) != 0 && !m.stopped {
 			entryState = "remove_failed"
 		}
-		result = append(result, Status{Name: name, Kind: cfg.Kind, Host: cfg.Host, Port: cfg.Port, BindAddress: cfg.BindAddress, LocalPort: cfg.LocalPort, State: entryState, Forwards: forwards})
+		result = append(result, Status{Name: name, Kind: cfg.Kind, Host: cfg.Host, Port: cfg.Port, BindAddress: cfg.BindAddress, LocalPort: cfg.LocalPort, RemotePortPolicy: cfg.RemotePortPolicy, State: entryState, Forwards: forwards})
 	}
 	sort.Slice(result, func(i, j int) bool { return result[i].Name < result[j].Name })
 	return result
@@ -579,6 +580,12 @@ func normalizeTunnelSpec(candidate config.ReverseTunnelConfig, cfg *config.Confi
 		if candidate.Kind == "local_forward" {
 			spec.forwards[0].TargetPort = candidate.RemotePort
 		}
+	}
+	if candidate.RemotePortPolicy == "" {
+		candidate.RemotePortPolicy = "retry"
+	}
+	if err := validateRemotePortPolicy(candidate, spec.forwards); err != nil {
+		return tunnelSpec{}, err
 	}
 	spec.cfg = candidate
 	return spec, nil

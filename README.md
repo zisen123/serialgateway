@@ -44,6 +44,50 @@ ports:
 
 `reverse_tunnel` 可选配置 `target_host`；默认转发到本机 `127.0.0.1`，也可以设成局域网内其它机器（例如 `192.168.1.10`），让远端通过反向隧道访问该主机的指定端口。若设置 `mode: "ssh_proxy"`，则由网关终止入站 SSH，并再以 SSH client 连接目标主机；远端看到的是网关自己的稳定 `host_key`，而不是目标主机的 host key。
 
+### 启动时自动启动本机 ADB server
+
+在 Windows 上，启动配置启用了 `adb_reverse_tunnel` 且目标为本机 `127.0.0.1:5037` 时，SerialGateway 默认在后台执行一次 ADB 检查：已有 server 正常响应就直接复用；本机端口明确拒绝连接时才启动。无需用户先手动运行 ADB。
+
+```yaml
+adb_server:
+  disabled: false                # 默认 false；true 表示不自动启动
+  executable: 'C:/tools/platform-tools/adb.exe'
+  startup_timeout: 10s           # 默认 10 秒，覆盖检查、启动与就绪确认
+```
+
+- `executable` 推荐配置可信的绝对路径，并保留 platform-tools 的伴随 DLL。省略时按网关 EXE 所在目录、当前服务进程 PATH 中的绝对目录查找 `adb.exe`；不搜索当前工作目录、相对 PATH 或脚本。服务账户的 PATH 不等于登录用户的 PATH。
+- 使用原始 `host:version` 协议探测，不以 TCP 建连成功或进程名判断就绪。端口被非 ADB 服务占用、应答错误/超时、程序缺失或启动失败时记录 warning，不清理占用者，也不阻止 HTTP/串口服务运行。
+- 启动器使用 `adb.exe -L tcp:localhost:5037 server`，不执行 `kill-server`、`host:kill` 或 `start-server` 的版本替换逻辑；启动后再次验证 IPv4 回环上的 ADB 协议应答。清除会把 ADB 请求指向其他主机/端口的环境变量，不将工作站的 15037 当成本机 server 端口。
+- 检查在后台与隧道启动并行，HTTP/SCM Running 不代表 ADB 已就绪；检查完成后不持续监护 ADB，也不因运行期热加隧道触发启动。Linux 上不自动启动，LAN 目标及其他端口保持原行为。
+- 停止网关会取消并等待检查任务，只终止本次尚未完成的启动器，不主动停止共享 server 或进程树。若取消发生在子进程 ACK 之前，新 server 可能自行退出，日志会报告有限的只读复查结果，不能承诺子进程仍存活。
+- 默认 `LocalSystem` 服务账户可能使用另一套 ADB 设备授权密钥，**server 就绪不等于手机已授权**。首次使用可能需要手机确认；程序不复制用户密钥，不更改服务账户。
+- `adb_server` 是启动期全局设置，`PUT /api/config` 不支持热改，空请求体 reload 不应用它；修改后需另行重启服务。
+
+### ADB 转发端口被抢占时自动回收
+
+默认 `remote_port_policy: retry`（省略同样表示 retry）：远端监听失败只重试，不停止占用进程。对工作站上被 `adb -P <转发端口>` 自动启动的本地 ADB server 误占用，可显式开启受限回收：
+
+```yaml
+adb_reverse_tunnel:
+  host: "10.80.38.24"
+  user: "yicong.wu"                  # 非 root，认证沿用已有配置
+  remote_port: 15037
+  local_port: 5037
+  target_host: "127.0.0.1"
+  bind_address: "127.0.0.1"
+  remote_port_policy: "reclaim_adb"
+  remote_host_key_sha256: "SHA256:<独立可信来源核实的 SSH 主机密钥指纹>"
+```
+
+此片段合入已有隧道配置，保留原认证字段；指纹是 SSH 中继服务器的主机公钥指纹，不是网关串口 SSH 的指纹。未知主机的 `ssh-keyscan` 只能采集候选公钥，不能自行作为可信依据。`remote_host_key_sha256` 也可用于 retry 策略固定 SSH 主机身份；不配置时保留原连接行为。
+
+- 只在远端 Listen 失败后检查占用者；SSH 转发策略拒绝也可能产生 `denied by peer`，不把错误文本当作占用证据。
+- 仅允许单条普通 TCP 反向转发，监听/目标均为 `127.0.0.1`，目标端口必须 5037，远端端口不能是原生 ADB 5037。`serial_ssh`、`local_forward`、`ssh_proxy` 和通配/公网监听不支持回收。
+- 远端需 Linux、Python 3.8+ 和可用的 pidfd；旧 Python 的原始 syscall 回退仅允许 64 位 x86_64/aarch64，其他不支持的组合拒绝回收。验证精确 LISTEN socket、同一非 root UID、进程 EXE/完整 ADB server 参数及 socket 归属后，只向 pidfd 发一次 SIGTERM，防止 PID 复用误杀；不是按端口无差别杀进程。该识别面向意外误占，不是对恶意同 UID 程序的身份认证；不可读 fd 的其他进程不参与回收，也不保证全系统没有隐藏的共享 holder，若它仍持有监听则回收失败并重试。
+- 未知占用者、其他服务、SSH 进程、权限不足或不支持的平台均拒绝回收并保留重试；不 sudo、不 SIGKILL、不停止父进程或反复启动 ADB 的 watcher。每次回收检查至少间隔 30 秒，单次整体最多 5 秒；回收成功后立即再申请一次监听。
+- `GET /api/tunnels` 的 `remote_port_policy` 显示已登记策略，`accepted` 仍不等于回收或转发成功。最终核 `forwarding` 日志、实际监听 owner 和原始 ADB 协议设备列表；隧道离线时用原始协议探测，避免 ADB 客户端再起本地 server 抢端口。
+- 更改已有同名隧道的策略/指纹不支持直接 reload；修改启动 YAML 后重启服务，或明确删除该逻辑隧道再按新配置添加，会短暂断开它的转发。旧运行实例必须先升级二进制才能识别这些字段。
+
 ### 自动发现串口
 
 ```yaml
@@ -148,7 +192,7 @@ Invoke-RestMethod http://localhost:18080/api/reload -Method POST
 - `202` 返回 `ports_added`、`tunnels_added` 和 `state: accepted`。串口 SSH 监听已绑定，但物理 COM 仍在首次 SSH/写入/执行时打开；隧道是后台连接，`accepted` **不等于远端已连通**。远端不可达时自动重试，应结合日志和远端端口探测确认连接。
 - 新串口自动加入所有已登记的 `serial_ssh` 隧道；只为新增端口建立独立 SSH 子连接，已有串口会话和隧道不重连。空串口列表时也保留串口隧道配置，以便后续加载。
 - 热加载的串口使用录制器；原 `POST /api/mappings` 仍为不自动录制的临时映射，但也会同步串口隧道。`DELETE /api/mappings/{device}` 停止本地映射/录制器、移除内存串口配置，并撤销所有 `serial_ssh` 中该串口的转发；不重启同隧道中的其他串口。
-- 整批先校验；串口启动失败会回滚本批新建串口，旧资源不受影响。检测到配置内网关/串口/隧道端口冲突会拒绝；外部远端进程占用导致后台绑定失败并重试，**不会杀死远端端口占用进程**。配置的私钥路径须持续可读，重复加载也会校验密钥。
+- 整批先校验；串口启动失败会回滚本批新建串口，旧资源不受影响。检测到配置内网关/串口/隧道端口冲突会拒绝；外部远端进程占用默认导致后台绑定失败并重试，**不会杀死远端端口占用进程**；仅显式 `remote_port_policy: reclaim_adb` 且身份/监听归属验证通过时，回收同用户误启动的 ADB server（见上文）。配置的私钥路径须持续可读，重复加载也会校验密钥。
 - JSON 请求只更新内存，**不写回 YAML**；要在重启后保留，请自行追加到启动配置。空请求体仅加载 YAML 中的资源，忽略全局设置变化，保留 CLI `--http-port` 覆盖。
 - `PUT /api/config` 应以 `GET /api/config` 返回的完整 JSON 为基础，只追加资源；HTTP/SSH 基础端口、认证、串口默认值、录制/日志等全局字段变化返回 `400`，需要重启。JSON 的 `time.Duration` 字段沿用纳秒整数。
 - API 未提供 HTTP 鉴权；热加载可读取网关机器的密钥路径并创建转发。仅允许可信管理客户端访问，不要将管理端口直接暴露到不可信网络。对 `local_forward` 建议显式设 `bind_address: 127.0.0.1`。

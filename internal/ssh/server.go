@@ -107,7 +107,7 @@ func (s *SSHServer) Start() error {
 	}
 
 	sshServer := &gliderssh.Server{
-		Addr: fmt.Sprintf(":%d", s.sshPort),
+		Addr: net.JoinHostPort(s.cfg.SSH.BindAddress, strconv.Itoa(s.sshPort)),
 	}
 	if err := sshServer.SetOption(gliderssh.HostKeyPEM(pemData)); err != nil {
 		return fmt.Errorf("host key option: %w", err)

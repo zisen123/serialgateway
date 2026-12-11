@@ -67,6 +67,23 @@ func requestJSON(t *testing.T, handler http.Handler, method, path string, body i
 	return w
 }
 
+func TestReloadRejectsUnsafeADBReclaimBeforeStartingPorts(t *testing.T) {
+	gw, runtime, pm := reloadGateway(t)
+	device, _ := availableCOM(t, runtime.Config().SSH.BasePort)
+	body := core.Additions{
+		Ports: []config.PortConfig{{Device: device}},
+		ReverseTunnels: []config.ReverseTunnelConfig{{
+			Name: "unsafe-adb", Host: "127.0.0.1", User: "test", Password: "test",
+			RemotePort: 18090, LocalPort: 5037, TargetHost: "127.0.0.1", BindAddress: "127.0.0.1",
+			RemotePortPolicy: "reclaim_adb",
+		}},
+	}
+	w := requestJSON(t, gw.Handler(), "POST", "/api/reload", body)
+	if w.Code != 400 || pm.GetServer(device) != nil || len(runtime.Config().Ports) != 0 || len(runtime.Config().ReverseTunnels) != 0 {
+		t.Fatalf("unsafe reclaim had side effects: %d %s", w.Code, w.Body.String())
+	}
+}
+
 func TestReloadAddsPortWithBaudrateAndIsIdempotent(t *testing.T) {
 	gw, runtime, pm := reloadGateway(t)
 	device, port := availableCOM(t, runtime.Config().SSH.BasePort)

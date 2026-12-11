@@ -33,6 +33,7 @@ type ReverseTunnel struct {
 	logger   *slog.Logger
 	*tunnelLifecycle
 	disableRemoteCleanup bool
+	lastADBReclaim       time.Time  // 仅由 connect 主协程访问，跨重连保留冷却。
 	forwardMu            sync.Mutex // 保护重连集合和当前 attempt 的发布。
 	removeMu             sync.Mutex // 串行撤销，重复调用等待同一次清理完成。
 	attempt              *reverseAttempt
@@ -290,11 +291,15 @@ func (t *ReverseTunnel) connect() error {
 	if len(forwards) == 0 {
 		return nil
 	}
+	if err := validateRemotePortPolicy(*t.cfg, forwards); err != nil {
+		return err
+	}
 	addr := net.JoinHostPort(t.cfg.Host, strconv.Itoa(t.cfg.Port))
 	clientCfg, err := clientConfig(t.cfg.User, t.cfg.Password, t.cfg.PrivateKeyFile)
 	if err != nil {
 		return err
 	}
+	pinRemoteHostKey(clientCfg, t.cfg.RemoteHostKeySHA256)
 	client, err = dialSSH(ctx, addr, clientCfg)
 	if err != nil {
 		return fmt.Errorf("dial %s: %w", addr, err)
@@ -304,7 +309,7 @@ func (t *ReverseTunnel) connect() error {
 		t.logger.Warn("ssh keepalive failed, connection likely dead", "error", err)
 		cancel()
 	})
-	if !t.disableRemoteCleanup {
+	if !t.disableRemoteCleanup && t.cfg.RemotePortPolicy == "" {
 		if err := t.killRemotePortHolders(client, t.remotePorts()); err != nil {
 			t.logger.Warn("failed to clear one or more remote ports", "error", err)
 		}
@@ -333,7 +338,10 @@ func (t *ReverseTunnel) connect() error {
 		}
 		remoteAddr := net.JoinHostPort(t.cfg.BindAddress, strconv.Itoa(spec.RemotePort))
 		ln, lerr := client.Listen("tcp", remoteAddr)
-		if lerr != nil && !t.disableRemoteCleanup {
+		if lerr != nil && t.reclaimADB(ctx, client, spec) && ctx.Err() == nil && t.hasForward(spec.RemotePort) {
+			ln, lerr = client.Listen("tcp", remoteAddr)
+		}
+		if lerr != nil && !t.disableRemoteCleanup && t.cfg.RemotePortPolicy == "" {
 			t.logger.Warn("listen failed, retrying after clearing port", "port", spec.RemotePort, "label", spec.Label, "error", lerr)
 			if !waitRetry(ctx, 500*time.Millisecond) {
 				return nil

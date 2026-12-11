@@ -21,6 +21,15 @@
 - 状态发送用 select，SCM 暂不读状态时仍处理 Stop；StopPending checkpoint 更新，真正清理完成才返回 Stopped。
 - LocalSystem 能读本轮绝对用户 SSH key，且成功连接 relay；用户会话的网络盘/环境不继承。
 - 服务注册后用 Start/Stop/Restart-Service；旧 run.vbs/强杀restart脚本不能再创建并行CLI。二进制替换前先Stop-Service，Windows运行中EXE被锁。
+- 正式 YAML 的小范围持久化先核原hash、只改目标section并保留编码/换行，备份后同目录temp+File.Replace原子替换。PS5中 `[IO.File]::Replace(temp,dest,$null)` 本轮出现无效路径异常（null绑定为空字符串），传明确且全新的backup路径即可；失败后先确认dest hash未变，再修正调用。解析YAML并比对section外文本，不能只按文本搜到设备名就判断配置有效。
+
+## 不中断当前服务，仅配置下次启动版本
+
+用户要求当前实例不动时，不覆盖被锁的运行 EXE，也不 Stop/Restart。将新版放入独立 `versions/<标识>/serial-gateway.exe`，服务仍使用原配置目录的绝对 `--config`，通过 SCM `ChangeServiceConfig` 仅修改 `ImagePath`；账号、Auto/DelayedAutoStart及其他设置保持。备份原EXE/YAML/ImagePath，配置补丁只改授权字段。修改后核原PID、创建时间、当前EXE hash与映射未变，同时核SCM下次ImagePath和新版hash。失败仅还原ImagePath/YAML，不重启服务。手工直接运行旧根目录EXE仍是旧版，不能混作SCM下次启动路径。
+
+2026-11-18：新版存于办公机 `C:\Users\yicong.wu\Documents\SerialGateway\versions\20261118-adb-autostart-URx49q\serial-gateway.exe`，SCM指向此绝对路径，`--config`仍为根目录YAML。ADB设置 `executable: C:/adb/platform-tools/adb.exe`、disabled=false、startup_timeout=10s；已核exe及两DLL存在。当前PID5428、创建时间10:50:45、原EXE hash及8个映射不变。新版hash `9f0f258f669a76f818c1a93ce312410221c7a947c2795f528b69d40bce9f74fd`；备份 `backup-nextstart-20261118-URx49q`。Windows假ADB和应用生命周期测试真实运行通过，但没有启动新版生产进程、没有实际创建ADB server，设备密钥授权仍需下次启动后核验。
+
+本轮PS5脚本含中文且无BOM导致ParserError，解析失败未产生备份或配置变化；核原PID/YAML hash后加UTF-8 BOM重跑完整rc0。文件runner原样上传用户脚本，不能以它的launcher有BOM推断payload也有BOM。取证在 `/tmp/sg-stage-autostart-20261118-URx49q`，含认证配置快照，不整体公开。
 
 ## 2026-10-22 实机结果与故障边界
 

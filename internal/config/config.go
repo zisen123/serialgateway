@@ -8,7 +8,9 @@ import (
 )
 
 type GatewayConfig struct {
-	HTTPPort int `yaml:"http_port" json:"http_port"`
+	// Host 是 HTTP API 的监听地址；为空时保持历史行为，监听所有地址。
+	Host     string `yaml:"host" json:"host"`
+	HTTPPort int    `yaml:"http_port" json:"http_port"`
 }
 
 type SerialDefaults struct {
@@ -29,6 +31,34 @@ type SerialDiscoveryConfig struct {
 	Exclude      []string      `yaml:"exclude" json:"exclude"`
 }
 
+// ADBServerConfig 仅控制网关启动时的本机 ADB 检查，不管理共享 server 的停止。
+type ADBServerConfig struct {
+	Disabled       bool          `yaml:"disabled" json:"disabled"`
+	Executable     string        `yaml:"executable" json:"executable"`
+	StartupTimeout time.Duration `yaml:"startup_timeout" json:"startup_timeout"`
+}
+
+func (c *ADBServerConfig) UnmarshalYAML(value *yaml.Node) error {
+	var raw struct {
+		Disabled       bool   `yaml:"disabled"`
+		Executable     string `yaml:"executable"`
+		StartupTimeout string `yaml:"startup_timeout"`
+	}
+	if err := value.Decode(&raw); err != nil {
+		return err
+	}
+	c.Disabled, c.Executable = raw.Disabled, raw.Executable
+	c.StartupTimeout = 0
+	if raw.StartupTimeout != "" {
+		duration, err := time.ParseDuration(raw.StartupTimeout)
+		if err != nil {
+			return err
+		}
+		c.StartupTimeout = duration
+	}
+	return nil
+}
+
 type SSHAuth struct {
 	Type       string   `yaml:"type" json:"type"`
 	Password   string   `yaml:"password" json:"password"`
@@ -36,8 +66,10 @@ type SSHAuth struct {
 }
 
 type SSHConfig struct {
-	BasePort int     `yaml:"base_port" json:"base_port"`
-	Auth     SSHAuth `yaml:"auth" json:"auth"`
+	BasePort int `yaml:"base_port" json:"base_port"`
+	// BindAddress 是串口 SSH 服务的监听地址；为空时保持历史行为，监听所有地址。
+	BindAddress string  `yaml:"bind_address" json:"bind_address"`
+	Auth        SSHAuth `yaml:"auth" json:"auth"`
 }
 
 type ReconnectConfig struct {
@@ -66,20 +98,22 @@ type ReverseTunnelConfig struct {
 	// serial_ssh_tunnel); "local_forward" is the SSH -L direction — listen on
 	// bind_address:local_port on this machine and forward to target_host:remote_port
 	// dialed from the server side.
-	Kind             string `yaml:"kind"                    json:"kind"`
-	Host             string `yaml:"host"                    json:"host"`
-	Port             int    `yaml:"port"                    json:"port"`
-	User             string `yaml:"user"                    json:"user"`
-	Password         string `yaml:"password"                json:"password"`
-	PrivateKeyFile   string `yaml:"private_key_file"        json:"private_key_file"`
-	RemotePort       int    `yaml:"remote_port"             json:"remote_port"`
-	TargetHost       string `yaml:"target_host"             json:"target_host"`
-	LocalPort        int    `yaml:"local_port"              json:"local_port"`
-	BindAddress      string `yaml:"bind_address"            json:"bind_address"`
-	Mode             string `yaml:"mode"                    json:"mode"`
-	TargetUser       string `yaml:"target_user"             json:"target_user"`
-	TargetPassword   string `yaml:"target_password"         json:"target_password"`
-	TargetPrivateKey string `yaml:"target_private_key_file" json:"target_private_key_file"`
+	Kind                string `yaml:"kind"                    json:"kind"`
+	Host                string `yaml:"host"                    json:"host"`
+	Port                int    `yaml:"port"                    json:"port"`
+	User                string `yaml:"user"                    json:"user"`
+	Password            string `yaml:"password"                json:"password"`
+	PrivateKeyFile      string `yaml:"private_key_file"        json:"private_key_file"`
+	RemotePort          int    `yaml:"remote_port"             json:"remote_port"`
+	RemotePortPolicy    string `yaml:"remote_port_policy"      json:"remote_port_policy"`
+	RemoteHostKeySHA256 string `yaml:"remote_host_key_sha256" json:"remote_host_key_sha256"`
+	TargetHost          string `yaml:"target_host"             json:"target_host"`
+	LocalPort           int    `yaml:"local_port"              json:"local_port"`
+	BindAddress         string `yaml:"bind_address"            json:"bind_address"`
+	Mode                string `yaml:"mode"                    json:"mode"`
+	TargetUser          string `yaml:"target_user"             json:"target_user"`
+	TargetPassword      string `yaml:"target_password"         json:"target_password"`
+	TargetPrivateKey    string `yaml:"target_private_key_file" json:"target_private_key_file"`
 }
 
 type FileRecordingConfig struct {
@@ -108,6 +142,7 @@ type Config struct {
 	Reconnect        ReconnectConfig       `yaml:"reconnect" json:"reconnect"`
 	ReverseTunnel    ReverseTunnelConfig   `yaml:"reverse_tunnel" json:"reverse_tunnel"`
 	AdbReverseTunnel ReverseTunnelConfig   `yaml:"adb_reverse_tunnel" json:"adb_reverse_tunnel"`
+	ADBServer        ADBServerConfig       `yaml:"adb_server" json:"adb_server"`
 	// SerialSSHTunnel exposes every configured COM port's serial-SSH server on the
 	// remote host over one connection. Only the connection fields (host/port/user/
 	// password/private_key_file/bind_address) are used; the per-port remote/target/
@@ -173,6 +208,9 @@ func applyDefaults(cfg *Config) {
 	}
 	if cfg.SerialDefaults.ExecMaxDuration == 0 {
 		cfg.SerialDefaults.ExecMaxDuration = 30 * time.Second
+	}
+	if cfg.ADBServer.StartupTimeout <= 0 {
+		cfg.ADBServer.StartupTimeout = 10 * time.Second
 	}
 	if cfg.SerialDiscovery.ScanInterval <= 0 {
 		cfg.SerialDiscovery.ScanInterval = 5 * time.Second

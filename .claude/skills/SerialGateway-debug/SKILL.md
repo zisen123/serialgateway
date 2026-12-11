@@ -39,6 +39,11 @@ Use this skill when working on SerialGateway features and you need to **debug, v
 - [[scripts/office-hotload-test.sh]] — 办公机测试 EXE 构建、上传核 hash、fixture/smoke 与本次 PID 清理；先 `--plan-only`，执行远端流程需明确授权。
 - [[../../../docs/validation/2026-10-22-api-hotload-office/README.md]] @ 工作区 `serialgateway` — Windows 重复 3 次验收及参数/退出码取证，未测真实 COM。
 
+## ADB 服务与转发
+
+- [[references/adb-port-reclaim.md]] — `reclaim_adb` 的临时 stub/SSH fixture 隔离验证、pidfd/主机密钥保护及跨平台测试边界；不启用旧通用清理，不停止生产 holder。
+- [[references/adb-server-autostart.md]] — 启动期确认并按需创建 Windows 本机 ADB server、LocalSystem 路径/授权密钥边界与隔离验收；不停止共享 ADB、不部署生产。
+
 ## SSH 通道与服务
 
 - [[references/ssh-channels.md]] — 工作站到办公机系统 SSH 的只读对比、低并发复测及 MaxStartups 拒绝判定；系统通道不自动回退桌面。
