@@ -14,6 +14,10 @@ var knownCommands = map[string]bool{
 	"servers":  true,
 	"ports":    true,
 	"mappings": true,
+	"reload":   true,
+	"mapping":  true,
+	"tunnels":  true,
+	"tunnel":   true,
 	"exec":     true,
 	"write":    true,
 	"tail":     true,
@@ -26,6 +30,7 @@ type driver struct {
 	cfg      *Config
 	resolver *Resolver
 	json     bool
+	stdin    io.Reader
 	stdout   io.Writer
 	stderr   io.Writer
 	p        *parsedArgs
@@ -58,7 +63,7 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 		)
 	}
 
-	d := &driver{json: jsonMode, stdout: stdout, stderr: stderr, p: p}
+	d := &driver{json: jsonMode, stdin: os.Stdin, stdout: stdout, stderr: stderr, p: p}
 	if err := d.validateFlags(command); err != nil {
 		return d.fail(err)
 	}
@@ -78,6 +83,14 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 		return d.cmdPorts(args)
 	case "mappings":
 		return d.cmdMappings(args)
+	case "reload":
+		return d.cmdReload(args)
+	case "mapping":
+		return d.cmdMapping(args)
+	case "tunnels":
+		return d.cmdTunnels(args)
+	case "tunnel":
+		return d.cmdTunnel(args)
 	case "exec":
 		return d.cmdExec(args)
 	case "write":
@@ -93,6 +106,31 @@ func Run(argv []string, stdout, stderr io.Writer) int {
 }
 
 func (d *driver) validateFlags(command string) *CLIError {
+	if d.p.sawDD && (command == "reload" || command == "mapping" || command == "tunnels" || command == "tunnel") {
+		return usageError("管理命令不接受 -- 后的参数", "运行 sgw help 查看用法")
+	}
+	subcommand := ""
+	if len(d.p.positionals) > 1 {
+		subcommand = d.p.positionals[1]
+	}
+	for _, rule := range []struct {
+		name    string
+		allowed bool
+	}{
+		{"file", command == "reload"},
+		{"data", command == "reload"},
+		{"baudrate", command == "mapping" && subcommand == "add"},
+		{"temporary", command == "mapping" && subcommand == "add"},
+		{"yes", (command == "mapping" || command == "tunnel") && subcommand == "rm"},
+		{"show-buffer", command == "write"},
+		{"escapes", command == "write"},
+		{"newline", command == "write"},
+	} {
+		_, boolPresent := d.p.boolFlags[rule.name]
+		if (boolPresent || len(d.p.flags(rule.name)) > 0) && !rule.allowed {
+			return usageError("--"+rule.name+" 不适用于此命令", "运行 sgw help 查看用法")
+		}
+	}
 	if command != "exec" {
 		if len(d.p.flags("target")) > 0 {
 			return usageError("--target 仅用于 exec", "其它命令用位置参数或 --device 指定目标")
@@ -157,8 +195,15 @@ func printUsage(w io.Writer) {
   servers                        列出已配置的 server
   ports [目标]                   GET /api/ports
   mappings [目标]                GET /api/mappings
+  reload [--server 名称] [--file 路径|- | --data JSON]
+                                 增量加载；不指定数据时重读启动 YAML
+  mapping add <目标> [--baudrate N | --temporary]
+                                 添加映射（临时映射不自动录制）
+  mapping rm <目标> --yes        删除映射及其串口转发
+  tunnels [目标] [--server 名称] 列出单台 server 的隧道
+  tunnel rm <名称> --yes         删除指定隧道，可能断开管理连接
   exec <目标...> [--] <命令...>  执行命令并流式读取输出
-  write <目标> <数据...>         向串口写入数据
+  write <目标> [--] <数据...>    原样写入数据，不默认添加换行；命令输出请用 exec
   tail <目标> [--lines N]        读取最近 N 行（默认 200）
   log <目标>                     读取完整环形缓冲日志
   ssh <目标> [--user 用户] [-- <ssh 参数>]
@@ -175,6 +220,14 @@ func printUsage(w io.Writer) {
   --lines N            tail 行数
   --user 用户          ssh 用户名
   --timeout 秒         HTTP 请求超时（默认 30）
+  --file 路径|-        reload 使用 JSON 对象文件；- 显式读取标准输入
+  --data JSON          reload 使用 JSON 对象，与 --file 互斥
+  --baudrate N         mapping add 的串口速率；省略时用服务端默认值
+  --temporary          创建不自动录制的临时映射，与 --baudrate 互斥
+  --yes                确认删除映射或隧道（不修改启动 YAML）
+  --show-buffer        write 后显示可能含历史数据的服务端缓冲区快照
+  --escapes            write 解析 \n \r \t \\ \xHH；结果必须是合法 UTF-8
+  --newline            write 追加一个换行符（即使数据末尾已有换行）
   -h, --help           显示帮助
 
 退出码:

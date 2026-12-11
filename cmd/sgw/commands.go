@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"sync"
 	"text/tabwriter"
 	"time"
+	"unicode/utf8"
 )
 
 // ---- API payloads -------------------------------------------------------
@@ -422,9 +424,27 @@ func formatSeconds(value float64) string {
 
 func (d *driver) cmdWrite(args []string) int {
 	targetRaw, words := d.splitTargetWords(args)
+	words = append(words, d.p.dd...)
+	if len(words) == 0 {
+		return d.fail(usageError("write 需要写入数据", "示例: sgw write COM3 reboot --newline"))
+	}
 	data := strings.Join(words, " ")
-	if strings.TrimSpace(data) == "" {
-		return d.fail(usageError("write 需要写入数据", "示例: sgw write COM3 \"reboot\""))
+	if d.p.bool("escapes") {
+		var err error
+		data, err = decodeWriteEscapes(data)
+		if err != nil {
+			return d.fail(usageError("write 转义无效: "+err.Error(), "支持 \\n、\\r、\\t、\\\\ 和 \\xHH"))
+		}
+	}
+	if d.p.bool("newline") {
+		data += "\n"
+	}
+	if data == "" {
+		return d.fail(usageError("write 需要写入数据", "可使用 --newline 写入换行符"))
+	}
+	// JSON 字符串不能无损传输无效 UTF-8，禁止将原始字节静默替换。
+	if !utf8.ValidString(data) {
+		return d.fail(usageError("write 数据不是有效 UTF-8", "\\xHH 必须组成合法 UTF-8 序列"))
 	}
 	target, cerr := d.resolver.Resolve(targetRaw)
 	if cerr != nil {
@@ -444,14 +464,60 @@ func (d *driver) cmdWrite(args []string) int {
 	if err := json.Unmarshal(body, &resp); err != nil {
 		return d.failTarget(remoteError("解析 write 响应失败: "+err.Error(), "确认 server 版本"), target.Server.Name, target.Device, target.Label())
 	}
-	if d.json {
-		return d.success(target.Server.Name, target.Device, target.Label(), map[string]any{
-			"sent":   resp.Sent,
-			"output": resp.Output,
-		})
+	if d.p.bool("show-buffer") {
+		fmt.Fprintln(d.stderr, "sgw: 写入约 500ms 后的服务端最近 50 行缓冲区快照可能包含历史输出，不等于命令回显。")
 	}
-	writeText(d.stdout, resp.Output)
+	if d.json {
+		result := map[string]any{"sent": resp.Sent, "bytes": len(data)}
+		if d.p.bool("show-buffer") {
+			result["buffer_snapshot"] = resp.Output
+		}
+		return d.success(target.Server.Name, target.Device, target.Label(), result)
+	}
+	if d.p.bool("show-buffer") {
+		writeText(d.stdout, resp.Output)
+	} else {
+		fmt.Fprintf(d.stdout, "已写入 %d 字节 → %s\n", len(data), target.Label())
+		fmt.Fprintln(d.stderr, "需要命令输出请用 sgw exec")
+	}
 	return ExitOK
+}
+
+func decodeWriteEscapes(data string) (string, error) {
+	var result strings.Builder
+	for i := 0; i < len(data); i++ {
+		if data[i] != '\\' {
+			result.WriteByte(data[i])
+			continue
+		}
+		i++
+		if i >= len(data) {
+			return "", fmt.Errorf("末尾反斜杠不完整")
+		}
+		switch data[i] {
+		case 'n':
+			result.WriteByte('\n')
+		case 'r':
+			result.WriteByte('\r')
+		case 't':
+			result.WriteByte('\t')
+		case '\\':
+			result.WriteByte('\\')
+		case 'x':
+			if i+2 >= len(data) {
+				return "", fmt.Errorf("\\x 需要两个十六进制数字")
+			}
+			value, err := hex.DecodeString(data[i+1 : i+3])
+			if err != nil {
+				return "", fmt.Errorf("\\x 需要两个十六进制数字")
+			}
+			result.WriteByte(value[0])
+			i += 2
+		default:
+			return "", fmt.Errorf("不支持的转义 \\%c", data[i])
+		}
+	}
+	return result.String(), nil
 }
 
 // splitTargetWords returns a positional target (when --device is absent) and

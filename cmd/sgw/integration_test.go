@@ -346,7 +346,7 @@ func TestIntegrationWrite(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("code = %d, stderr = %s", code, stderr)
 	}
-	if stdout != "ok\n" {
+	if stdout != "已写入 11 字节 → office/COM3\n" {
 		t.Fatalf("stdout = %q", stdout)
 	}
 	fake.mu.Lock()
