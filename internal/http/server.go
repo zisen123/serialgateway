@@ -34,7 +34,6 @@ func (gw *Gateway) Handler() http.Handler {
 	mux.HandleFunc("/api/reload", gw.handleReload)
 	mux.HandleFunc("/api/tunnels", gw.handleTunnels)
 	mux.HandleFunc("/api/tunnels/", gw.handleTunnelDetail)
-	mux.HandleFunc("/api/notify", gw.handleNotify)
 	return mux
 }
 

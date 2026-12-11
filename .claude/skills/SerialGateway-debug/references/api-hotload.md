@@ -54,7 +54,7 @@ PowerShell 退出码、数组 splat、BOM 与原始日志判定统一读取 [[/h
 - 原进程 PID、创建时间与路径相同；基线原监听仍由原 owner 持有。映射排序后比较，Go map 返回顺序差异不是状态变化。
 - 所有本次测试 PID 已退出，原服务仍可达；若测试了远端路径，也核原转发可达性。
 
-**证据边界**：前后快照和末次探测只证明两次采样时状态相符，不能证明生产链路全过程绝无瞬断。本地 relay 验证不等于外网 sshd/GatewayPorts 验证；Windows 测试通过不等于真实串口读写或桌面 toast 已验证。
+**证据边界**：前后快照和末次探测只证明两次采样时状态相符，不能证明生产链路全过程绝无瞬断。本地 relay 验证不等于外网 sshd/GatewayPorts 验证；Windows 测试通过不等于真实串口读写已验证。
 
 ## 失败取证与清理
 
@@ -92,7 +92,7 @@ PowerShell 退出码、数组 splat、BOM 与原始日志判定统一读取 [[/h
 - **YAML 默认值**：reload 解析原始 YAML，再按 live 配置合并；提前 `config.Load` 会把默认 `reverse_tunnel.local_port` 绑定到磁盘 HTTP 端口，覆盖 CLI 实际端口。
 - **握手连接回收**：glider `Close` 仅跟踪已完成 SSH 握手的连接；Stop/回滚需额外关闭所有已 Accept 的 raw TCP。
 - **有界停止**：`ClientConfig.Timeout` 只约束 TCP connect；SSH banner/auth 还需 deadline、context 取消时 Close。重试用 select/timer；主动 Close 时解除 AfterFunc，避免长上下文积累回调。
-- **Linux 编译边界**：`t.Skip` 不能阻止编译 Windows `SysProcAttr.HideWindow`；实现与测试均由 build-tag helper 隔离，非 Windows toast 明确不支持。
+- **Linux 编译边界**：`t.Skip` 不能阻止编译 Windows `SysProcAttr.HideWindow`；实现与测试均由 build-tag helper 隔离。
 
 ## 实战案卷
 

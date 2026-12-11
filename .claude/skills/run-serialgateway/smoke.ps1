@@ -131,22 +131,6 @@ function Test-GetConfig {
     }
 }
 
-function Test-PostNotify {
-    Write-Step "POST /api/notify"
-    try {
-        $body = @{title="SerialGateway Smoke Test"; content="All systems operational."; duration="short"} | ConvertTo-Json
-        $r = Invoke-RestMethod -Uri "$BaseUrl/api/notify" -Method Post -Body $body -ContentType "application/json"
-        if ($r.status -eq "dispatched") {
-            Write-Pass "Toast notification dispatched (duration=$($r.duration))"
-        } else {
-            Write-Fail "Unexpected response: $($r | ConvertTo-Json)"
-        }
-    } catch {
-        Write-Fail "POST /api/notify failed: $_"
-        throw
-    }
-}
-
 function Test-HealthCheck {
     Write-Step "Health check summary"
     try {
@@ -169,7 +153,6 @@ function Invoke-SmokeTest {
         Test-GetPorts
         Test-GetMappings
         Test-GetConfig
-        Test-PostNotify
         Test-HealthCheck
         Write-Step "All smoke tests passed"
     } finally {

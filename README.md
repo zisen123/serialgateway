@@ -83,7 +83,7 @@ Start-Service SerialGateway
 Get-Service SerialGateway
 ```
 
-服务模式以配置所在目录为工作目录，保留相对 `host_key`、日志和录制路径。默认服务账户是 `LocalSystem`，必须能读取配置中的 SSH 私钥；Session 0 不保证桌面 toast 可见。HTTP 实际绑定后才向 SCM 报告 Running；`Stop-Service` / 系统 Shutdown 直接取消后台任务并释放监听。
+服务模式以配置所在目录为工作目录，保留相对 `host_key`、日志和录制路径。默认服务账户是 `LocalSystem`，必须能读取配置中的 SSH 私钥。HTTP 实际绑定后才向 SCM 报告 Running；`Stop-Service` / 系统 Shutdown 直接取消后台任务并释放监听。
 
 注册前先备份并停止旧 CLI 实例，避免端口冲突；服务安装后使用 `Start-Service`、`Stop-Service` 或 `Restart-Service` 管理，不再通过 `run.vbs` / 旧强杀脚本创建第二个实例。二进制升级需要先停服务，再替换，最后启动；配置不应被覆盖。
 

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-SerialGateway maps physical COM serial ports to SSH listening ports and exposes an HTTP REST API for management and history queries. Written in Go, Windows-primary (uses Windows toast notifications and COM ports).
+SerialGateway maps physical COM serial ports to SSH listening ports and exposes an HTTP REST API for management and history queries. Written in Go, Windows-primary (uses COM ports).
 
 ## Commands
 
@@ -45,8 +45,7 @@ SSH port = `cfg.SSH.BasePort` + COM number (COM3 → 2203, COM25 → 2225). Comp
 - **`ssh`** — per-device `SSHServer` (gliderlabs/ssh) wrapping a `SerialSession`. `handler.go` bridges the SSH session to the serial session: stdout from serial → SSH client, stdin from SSH client → serial `writeCh`. Host key is generated/loaded from `host_key` (ed25519).
 - **`recorder`** — `FileRecorder` asynchronously persists raw serial bytes to `serial_logs/<device>`, with size cap + header-trim when exceeded. Fed as a subscriber to the session.
 - **`core`** — `PortManager` 管理 device → `SSHServer`（+ `FileRecorder`）；`Runtime` 串行协调不可变配置快照与串口/隧道的增量加载。`AutoStart` 启动配置串口；`RunDiscovery(ctx)` 按 `serial_discovery` 启动/周期枚举，按需映射未管理 COM，并在同一事务锁下尊重手动删除抑制。API 新增资源先校验、同步绑定串口 SSH 端口，失败回滚本批串口，再提交后台隧道启动。
-- **`http`** — `Gateway` wires `net/http` routes (stdlib mux, no framework). `handlers.go` does routing by path-splitting under `/api/mappings/`; sub-paths `tail`, `log`, `write`, `exec` dispatch to dedicated handlers. `exec.go` implements SSE-style streaming command execution (subscribe → write → stream output until silence/timeout). `notify_handler.go` fronts the toast system.
-- **`notify`** — Windows toast notifications via PowerShell + Win32. `Show` is a function variable so tests can mock it. Non-ASCII is XML-escaped to ASCII numeric references to avoid encoding issues across Go/PowerShell/XML.
+- **`http`** — `Gateway` wires `net/http` routes (stdlib mux, no framework). `handlers.go` does routing by path-splitting under `/api/mappings/`; sub-paths `tail`, `log`, `write`, `exec` dispatch to dedicated handlers. `exec.go` implements SSE-style streaming command execution (subscribe → write → stream output until silence/timeout).
 - **`tunnel`** — `ReverseTunnel` opens an SSH reverse forward (`remote_port` → `target_host:local_port`) so a remote host can reach the gateway, ADB, or another LAN host. `target_host` defaults to `127.0.0.1`. In `mode: "ssh_proxy"`, the gateway terminates the inbound SSH connection with its own stable `host_key` and then dials the target as an SSH client, so remote known_hosts pins the gateway rather than the reflashing board. Three named instances can run: `reverse_tunnel` (gateway), `adb_reverse_tunnel` (ADB `5037`→`15037`), and `serial_ssh_tunnel` (all COM ports' SSH, forwards auto-derived from `ports`). For anything beyond those, use the `reverse_tunnels` list: an arbitrary number of extra tunnels, each a single forward by default, `kind: "serial_ssh"` to auto-derive per-COM-port forwards, or `kind: "local_forward"` (`LocalForward`, the SSH `-L` direction): listen on `bind_address:local_port` on this machine and forward each connection to `target_host:remote_port` dialed from the server side — used to reach server-only services (e.g. the opencli daemon on `19825`) from localhost without holding a manual SSH window. `tunnel.Manager` 统一管理三命名字段和列表条目，按名称幂等增量启动；`serial_ssh` 热增端口仅建立 delta 子连接，保持原连接运行。管理器启动路径不清理远端占用进程。
 - **`log`** — `slog` logger with lumberjack rotation; text/json format; stdout/file output.
 
@@ -60,5 +59,5 @@ SSH client (or HTTP `/write`) → `SerialSession.writeCh` → serial port → re
 ## Notes
 
 - `.gitignore` excludes `*.exe`, `host_key*`, `gateway.log`, `serial_logs/`, `.claude/worktrees/`. The committed `host_key` is an exception (note `host_key` is tracked but `host_key*` is ignored — only the exact `host_key` file is kept).
-- Windows-only features: `internal/notify` (toast) and COM port access. Tests assume a Windows host for real-port tests.
+- Windows-only features: COM port access. Tests assume a Windows host for real-port tests.
 - The `run-serialgateway` and `serialgateway` skills (in `.claude/skills/`) build/start the server and drive the HTTP API — prefer them over manual `go build` + `curl` when iterating.

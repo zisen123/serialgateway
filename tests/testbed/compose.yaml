@@ -1,0 +1,86 @@
+# Two "Windows server" stand-ins for SerialGateway client integration tests.
+#
+# Each container:
+#   - allocates a PTY pair with board.py (fake serial board),
+#   - symlinks ./COM3 -> /dev/pts/N in its own working directory,
+#   - runs serial-gateway with that directory as cwd, so host_key, gateway.log
+#     and serial_logs/ are all per-instance.
+#
+# Ports (host, bound to loopback only):
+#   srv-a: HTTP 19080, SSH base 32100 -> COM3 on 32103
+#   srv-b: HTTP 19081, SSH base 32200 -> COM3 on 32203
+#
+# Run through run.sh for image selection, readiness checks, smoke tests and
+# project-scoped teardown:
+#   ./tests/testbed/run.sh docker
+#   ./tests/testbed/run.sh down
+name: serialgateway-testbed
+
+x-common: &common
+  image: serialgateway-testbed:local
+  build:
+    context: ../..
+    dockerfile: tests/testbed/Dockerfile
+    args:
+      GO_IMAGE: ${SG_TESTBED_GO_IMAGE:-golang:1.26-bookworm}
+      RUNTIME_IMAGE: ${SG_TESTBED_RUNTIME_IMAGE:-debian:bookworm-slim}
+  init: true
+  # Match the invoking user so bind-mounted cwd files stay user-owned.
+  user: "${SG_UID:-0}:${SG_GID:-0}"
+  working_dir: /srv/serialgateway
+  restart: "no"
+  stop_grace_period: 5s
+  environment:
+    SG_BIND_HOST: ""
+    SG_BOARD_ARGS: ${SG_BOARD_ARGS:-}
+
+services:
+  srv-a:
+    <<: *common
+    hostname: srv-a
+    environment:
+      SG_INSTANCE: srv-a
+      SG_HTTP_PORT: "19080"
+      SG_SSH_BASE_PORT: "32100"
+      SG_BIND_HOST: ""
+      SG_BOARD_ARGS: ${SG_BOARD_ARGS:-}
+    volumes:
+      - ./.run/docker/srv-a:/srv/serialgateway
+    ports:
+      - "127.0.0.1:19080:19080"
+      - "127.0.0.1:32103:32103"
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:19080/api/mappings', timeout=2)
+      interval: 2s
+      timeout: 3s
+      retries: 15
+      start_period: 3s
+
+  srv-b:
+    <<: *common
+    hostname: srv-b
+    environment:
+      SG_INSTANCE: srv-b
+      SG_HTTP_PORT: "19081"
+      SG_SSH_BASE_PORT: "32200"
+      SG_BIND_HOST: ""
+      SG_BOARD_ARGS: ${SG_BOARD_ARGS:-}
+    volumes:
+      - ./.run/docker/srv-b:/srv/serialgateway
+    ports:
+      - "127.0.0.1:19081:19081"
+      - "127.0.0.1:32203:32203"
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:19081/api/mappings', timeout=2)
+      interval: 2s
+      timeout: 3s
+      retries: 15
+      start_period: 3s

@@ -19,7 +19,7 @@
 - SCM 默认 cwd 可能 System32。服务配置相对路径先按 EXE 定位，再 chdir 配置目录，保持 host_key/日志/录制器相对路径；CLI 不自动改 cwd。
 - `ready` 回调捕获固定 channel+Once，接收侧可把接收变量设 nil；不要让迟到 callback 关闭 nil。
 - 状态发送用 select，SCM 暂不读状态时仍处理 Stop；StopPending checkpoint 更新，真正清理完成才返回 Stopped。
-- LocalSystem 能读本轮绝对用户 SSH key，且成功连接 relay；用户会话的网络盘/环境不继承。Windows toast Session 0 可能不可见，不宣称保留桌面提醒。
+- LocalSystem 能读本轮绝对用户 SSH key，且成功连接 relay；用户会话的网络盘/环境不继承。
 - 服务注册后用 Start/Stop/Restart-Service；旧 run.vbs/强杀restart脚本不能再创建并行CLI。二进制替换前先Stop-Service，Windows运行中EXE被锁。
 
 ## 2026-10-22 实机结果与故障边界
