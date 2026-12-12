@@ -32,11 +32,24 @@ type sshOptions struct {
 	knownHosts, pin string
 	duration        time.Duration
 	expect          *regexp.Regexp
+	sendSpaces      bool
+	readyMarker     string // Empty when the ready marker is not requested.
 }
 
+// defaultSendSpacesDuration matches serial_ssh.py: a bare capture window.
+const defaultSendSpacesDuration = 10 * time.Second
+
+// Space pump used to interrupt a zero-delay boot: U-Boot stops autoboot on any
+// serial input, and a steady trickle also keeps the console from idling out.
+const (
+	spacePumpInterval = 3 * time.Millisecond
+	spacePumpCount    = 32
+)
+
 func (d *driver) parseSSHOptions(extra []string) (*sshOptions, *CLIError) {
-	present := func(name string) bool { return len(d.p.flags(name)) > 0 }
-	if !present("log") && !present("duration") && !present("expect") && !present("known-hosts") && !present("expected-host-key") {
+	present := func(name string) bool { return len(d.p.flags(name)) > 0 || d.p.bool(name) }
+	if !present("log") && !present("duration") && !present("expect") && !present("known-hosts") &&
+		!present("expected-host-key") && !present("send-spaces") && !present("ready-marker") {
 		if present("password-env") {
 			return nil, usageError("--password-env 需要同时指定 SSH 高级选项", "例如 --known-hosts 或 --expected-host-key")
 		}
@@ -71,6 +84,18 @@ func (d *driver) parseSSHOptions(extra []string) (*sshOptions, *CLIError) {
 		opts.logPath = expandHome(d.flag("log"))
 		if opts.logPath == "" {
 			return nil, usageError("--log 需要文件路径", "只读采集可加 --duration 定时退出")
+		}
+	}
+	if present("ready-marker") {
+		opts.readyMarker = d.flag("ready-marker")
+		if strings.TrimSpace(opts.readyMarker) == "" {
+			return nil, usageError("--ready-marker 需要非空文本", "例如 --ready-marker=BOOT>")
+		}
+	}
+	if present("send-spaces") {
+		opts.sendSpaces = true
+		if opts.duration == 0 {
+			opts.duration = defaultSendSpacesDuration
 		}
 	}
 	if present("expected-host-key") {
@@ -196,24 +221,22 @@ func (d *driver) runAdvancedSSH(host string, port int, opts *sshOptions) (result
 	if err != nil {
 		return connectError("打开 SSH 会话失败: "+err.Error(), "")
 	}
+	stdinPipe, err := session.StdinPipe()
+	if err != nil {
+		return connectError("打开 SSH 输入通道失败: "+err.Error(), "")
+	}
 	var stdinEOF chan struct{}
 	if opts.duration == 0 {
 		stdinEOF = make(chan struct{})
 		// Pump stdin manually so EOF can start the idle grace window: the
 		// gateway keeps the channel open after stdin EOF, unlike a real shell.
-		stdinPipe, err := session.StdinPipe()
-		if err != nil {
-			return connectError("打开 SSH 输入通道失败: "+err.Error(), "")
-		}
 		go func() {
 			_, _ = io.Copy(stdinPipe, d.stdin)
 			_ = stdinPipe.Close()
 			close(stdinEOF)
 		}()
-	} else if _, err := session.StdinPipe(); err != nil {
-		// Leave the remote input open without reading stdin or sending EOF.
-		return connectError("打开 SSH 输入通道失败: "+err.Error(), "")
 	}
+	// Without a duration the remote input stays open: no stdin copy and no EOF.
 	chunks := make(chan []byte)
 	stop := make(chan struct{})
 	defer close(stop)
@@ -225,9 +248,39 @@ func (d *driver) runAdvancedSSH(host string, port int, opts *sshOptions) (result
 	if err := conn.SetDeadline(time.Time{}); err != nil {
 		return connectError("无法清除 SSH 建连超时: "+err.Error(), "")
 	}
+	if opts.readyMarker != "" {
+		// The caller starts an approved reset only after seeing this marker, so
+		// it must reach stderr before any captured serial output.
+		if _, err := fmt.Fprintln(d.stderr, opts.readyMarker); err != nil {
+			return remoteError("打印就绪标记失败: "+err.Error(), "")
+		}
+	}
+	var spacesErr chan error
+	if opts.sendSpaces {
+		spacesErr = make(chan error, 1)
+		go pumpSpaces(stdinPipe, stop, spacesErr)
+	}
 	wait := make(chan error, 1)
 	go func() { wait <- session.Wait() }()
-	return out.read(chunks, wait, opts.duration, stdinEOF, func() { _ = client.Close() })
+	return out.read(chunks, wait, opts.duration, stdinEOF, spacesErr, func() { _ = client.Close() })
+}
+
+// pumpSpaces writes spaces until stop closes or the channel rejects input.
+func pumpSpaces(w io.Writer, stop <-chan struct{}, errs chan<- error) {
+	chunk := bytes.Repeat([]byte{' '}, spacePumpCount)
+	ticker := time.NewTicker(spacePumpInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-stop:
+			return
+		case <-ticker.C:
+			if _, err := w.Write(chunk); err != nil {
+				errs <- err
+				return
+			}
+		}
+	}
 }
 
 // Session drains stdout and stderr with separate io.Copy calls. Hand off each
@@ -253,7 +306,7 @@ type sshCapture struct {
 	partialUTF8  []byte
 }
 
-func (out *sshCapture) read(chunks <-chan []byte, wait <-chan error, duration time.Duration, stdinEOF <-chan struct{}, shutdown func()) *CLIError {
+func (out *sshCapture) read(chunks <-chan []byte, wait <-chan error, duration time.Duration, stdinEOF <-chan struct{}, inputErr <-chan error, shutdown func()) *CLIError {
 	var timeout <-chan time.Time
 	if duration > 0 {
 		timer := time.NewTimer(duration)
@@ -284,6 +337,8 @@ func (out *sshCapture) read(chunks <-chan []byte, wait <-chan error, duration ti
 			// Local input is done and the gateway will not close the channel.
 			shutdown()
 			return nil
+		case err := <-inputErr:
+			return connectError("向 SSH 会话发送空格失败: "+err.Error(), "检查串口映射是否可用")
 		case <-timeout:
 			if matched, err := out.consume(nil, true); matched || err != nil {
 				return err

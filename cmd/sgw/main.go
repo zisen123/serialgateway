@@ -135,6 +135,8 @@ func (d *driver) validateFlags(command string) *CLIError {
 		{"known-hosts", command == "ssh"},
 		{"expected-host-key", command == "ssh"},
 		{"password-env", command == "ssh"},
+		{"send-spaces", command == "ssh"},
+		{"ready-marker", command == "ssh"},
 	} {
 		_, boolPresent := d.p.boolFlags[rule.name]
 		if (boolPresent || len(d.p.flags(rule.name)) > 0) && !rule.allowed {
@@ -220,6 +222,7 @@ func printUsage(w io.Writer) {
                                  按 /api/mappings 的 ssh_port 用系统 ssh 连接
   ssh <目标> [--user 用户] [--log 文件] [--duration 秒] [--expect 正则]
       [--known-hosts 文件] [--expected-host-key SHA256:...] [--password-env 变量]
+      [--send-spaces] [--ready-marker[=文本]]
                                  指定高级选项后使用内建 SSH，不透传 ssh 参数
 
 选项:
@@ -238,6 +241,10 @@ func printUsage(w io.Writer) {
   --known-hosts 文件   ssh 主机密钥文件（默认 ~/.ssh/known_hosts）
   --expected-host-key SHA256:...  ssh 只信任指定指纹，优先于 known_hosts
   --password-env 变量  内建 SSH 从指定环境变量读取密码
+  --send-spaces        ssh 每 3ms 发 32 个空格截停 bootdelay=0，不读标准输入；
+                       未指定 --duration/--expect 时采集 10 秒
+  --ready-marker[=文本] shell 建立后向 stderr 打印就绪标记（默认 READY），
+                       看到后再复位/上电
   --timeout 秒         HTTP 请求与内建 SSH 建连超时（默认 30）
   --file 路径|-        reload 使用 JSON 对象文件；- 显式读取标准输入
   --data JSON          reload 使用 JSON 对象，与 --file 互斥

@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -250,5 +251,92 @@ func TestIntegrationSSHAdvancedStdinEOF(t *testing.T) {
 	}
 	if code != ExitOK || !strings.Contains(stdout.String(), "hello") {
 		t.Fatalf("code = %d, stdout = %q, stderr = %q", code, stdout.String(), stderr.String())
+	}
+}
+
+func TestIntegrationSSHAdvancedSendSpaces(t *testing.T) {
+	key := newSSHTestKey(t)
+	cfg := &ssh.ServerConfig{NoClientAuth: true}
+	cfg.AddHostKey(key)
+	var received atomic.Int64
+	config, address := startSSHTestGateway(t, cfg, func(ch ssh.Channel) {
+		// Echo nothing back until the client has had to keep the line busy.
+		buf := make([]byte, 4096)
+		sent := false
+		for {
+			n, err := ch.Read(buf)
+			if err != nil {
+				return
+			}
+			if !sent && received.Add(int64(bytes.Count(buf[:n], []byte{' '}))) >= 64 {
+				sent = true
+				_, _ = io.WriteString(ch, "hit\r\n")
+			}
+		}
+	})
+	known := writeSSHTestKnownHosts(t, address, key.PublicKey())
+	var stdout, stderr bytes.Buffer
+	started := time.Now()
+	code := runWithInput([]string{"--config", config, "ssh", "board", "--known-hosts", known, "--send-spaces", "--ready-marker", "--expect", "hit"}, nil, &stdout, &stderr)
+	if code != ExitOK || stdout.String() != "hit\r\n" || stderr.String() != "READY\n" {
+		t.Fatalf("code = %d, stdout = %q, stderr = %q, spaces = %d", code, stdout.String(), stderr.String(), received.Load())
+	}
+	if elapsed := time.Since(started); elapsed > 5*time.Second {
+		t.Fatalf("expect did not end the send-spaces window: %v", elapsed)
+	}
+	if got := received.Load(); got < 64 {
+		t.Fatalf("server received %d spaces", got)
+	}
+}
+
+type recordingReader struct {
+	reads atomic.Int64
+	r     io.Reader
+}
+
+func (r *recordingReader) Read(p []byte) (int, error) {
+	r.reads.Add(1)
+	return r.r.Read(p)
+}
+
+func TestIntegrationSSHAdvancedReadyMarkerOrder(t *testing.T) {
+	key := newSSHTestKey(t)
+	cfg := &ssh.ServerConfig{NoClientAuth: true}
+	cfg.AddHostKey(key)
+	config, address := startSSHTestGateway(t, cfg, func(ch ssh.Channel) {
+		_, _ = io.WriteString(ch, "boot\r\n")
+		_, _ = io.Copy(io.Discard, ch)
+	})
+	known := writeSSHTestKnownHosts(t, address, key.PublicKey())
+	stdin := &recordingReader{r: strings.NewReader("must not be sent")}
+	var both bytes.Buffer
+	code := runWithInput([]string{"--config", config, "ssh", "board", "--known-hosts", known, "--ready-marker=BOOT>", "--send-spaces", "--duration", "0.2"}, stdin, &both, &both)
+	if code != ExitOK || both.String() != "BOOT>\nboot\r\n" {
+		t.Fatalf("code = %d, output = %q", code, both.String())
+	}
+	if stdin.reads.Load() != 0 {
+		t.Fatalf("send-spaces read local stdin %d times", stdin.reads.Load())
+	}
+}
+
+func TestSSHSendSpacesUsage(t *testing.T) {
+	cfg := &ssh.ServerConfig{NoClientAuth: true}
+	cfg.AddHostKey(newSSHTestKey(t))
+	config, _ := startSSHTestGateway(t, cfg, func(ch ssh.Channel) { _, _ = io.Copy(io.Discard, ch) })
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"command passthrough", []string{"ssh", "board", "--send-spaces", "version"}, "不接受透传"},
+		{"empty marker", []string{"ssh", "board", "--ready-marker=", "--duration", "0.1"}, "非空"},
+		{"other command", []string{"write", "board", "--send-spaces", "x"}, "不适用于此命令"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			code, _, stderr := runCLI(t, append([]string{"--config", config}, tc.args...)...)
+			if code != ExitUsage || !strings.Contains(stderr, tc.want) {
+				t.Fatalf("code = %d, stderr = %q", code, stderr)
+			}
+		})
 	}
 }

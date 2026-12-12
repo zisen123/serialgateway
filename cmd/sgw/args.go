@@ -7,6 +7,11 @@ import (
 	"time"
 )
 
+// flagOptionalValue lists value flags that may be given bare; the bare form
+// stores the default. Only the --flag=value form sets a custom value, so a
+// following positional is never swallowed.
+var flagOptionalValue = map[string]string{"ready-marker": "READY"}
+
 // flagTakesValue marks which flags require a value. Everything else is boolean.
 var flagTakesValue = map[string]bool{
 	"config":            true,
@@ -23,6 +28,7 @@ var flagTakesValue = map[string]bool{
 	"known-hosts":       true,
 	"expected-host-key": true,
 	"password-env":      true,
+	"ready-marker":      true,
 	"timeout":           true,
 	"file":              true,
 	"data":              true,
@@ -32,6 +38,7 @@ var flagTakesValue = map[string]bool{
 	"show-buffer":       false,
 	"escapes":           false,
 	"newline":           false,
+	"send-spaces":       false,
 	"json":              false,
 	"help":              false,
 }
@@ -93,6 +100,9 @@ func parseArgs(argv []string) (*parsedArgs, *CLIError) {
 					p.boolFlags[name] = true
 				}
 				continue
+			}
+			if fallback, optional := flagOptionalValue[name]; optional && !hasValue {
+				value, hasValue = fallback, true
 			}
 			if !hasValue {
 				if i+1 >= len(argv) {
